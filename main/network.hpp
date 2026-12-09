@@ -5,3 +5,8 @@ void wifi_scan(VegaOutput);
 void wifi_status(VegaOutput);
 void wifi_off(VegaOutput);
 void wifi_connect(VegaOutput,const char*,const char*,bool);
+
+void wifi_boot();
+void wifi_on(VegaOutput);
+void wifi_forget(VegaOutput);
+void wifi_poll();

@@ -7,6 +7,8 @@
 #include "unix_shell.hpp"
 #include "esp_log.h"
 #include "memory.hpp"
+#include "nvs_flash.h"
+#include "console_theme.hpp"
 #include "esp_chip_info.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
@@ -83,11 +85,14 @@ static void execute(char* line) {
     if(unix_shell.run(line,sd_ok,shell_out,nullptr,shell_yield))return;
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
     if(run_native_app(line,sd_ok,display,term)) return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\n");
-    else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | OFF\r\n");
+    if(theme_command(line,term))return;
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\n");
+    else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | ON | OFF | FORGET\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) connect_prompt(false);
     else if(!strcmp(line,"WIFI LEGACY")) connect_prompt(true);
+    else if(!strcmp(line,"WIFI ON")) wifi_on(out);
+    else if(!strcmp(line,"WIFI FORGET")) wifi_forget(out);
     else if(!strcmp(line,"WIFI OFF")) wifi_off(out);
     else if(!strcmp(line,"WIFI STATUS")||!strcmp(line,"IP")) wifi_status(out);
     else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio: startup chime (experimental). Mouse and Bluetooth: not enabled.\r\n");}
@@ -119,6 +124,9 @@ extern "C" void app_main() {
     esp_chip_info_t chip{};
     esp_chip_info(&chip);
     ESP_LOGI("vega","Vega/OS lab 0.1; cores=%d revision=%d",chip.cores,chip.revision);
+    auto nvs_error=nvs_flash_init();
+    if(nvs_error!=ESP_OK)ESP_LOGW("vega","NVS unavailable: %s",esp_err_to_name(nvs_error));
+    theme_load();
     char banner[64]{};
     vega::memory_log("app entry");
     sd_ok=mount_system_card();
@@ -138,8 +146,10 @@ extern "C" void app_main() {
     show_boot_header(display,term);
     out(banner_ok?banner:"Internal boot");
     out("\r\n");
-    print_info();
-    psram_report(out);
+    out("ESP32 | External memory ");
+    out(vega::memory_stats().external_total?"ready\r\n":"unavailable\r\n");
+    out(sd_ok?"SD: ready\r\n":"SD: unavailable\r\n");
+    wifi_boot();
     out("Type HELP or man for commands.\r\n\r\n");
     prompt();
     vega::memory_log("shell ready");
@@ -147,6 +157,7 @@ extern "C" void app_main() {
     unsigned n=0;
     bool overflow=false;
     while(true) {
+        wifi_poll();
         if(term.available()) {
             int c=term.read();
             if(c==13||c==10) {

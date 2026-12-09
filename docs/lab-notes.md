@@ -46,3 +46,5 @@ Physical shell photo shows WIFI CONNECT first rejected key format, then refused 
 ## Memory architecture refactor — 2026-12-09
 
 Added shared PSRAM-only application buffers, migrated Notes (64 KiB), Paint and Wi-Fi scan results, configured eligible Wi-Fi/lwIP PSRAM allocation and reduced fixed station buffers. Added staged heap logging and explicit internal/DMA admission checks. See [memory architecture](memory.md). Firmware and physical validation pending.
+
+- Console palette and persistent station settings: host regression suite passed. Firmware and physical display/reconnect checks pending. Existing Wi-Fi settings were RAM-only; enter credentials once on the new firmware.

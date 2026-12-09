@@ -6,6 +6,8 @@
 #include "esp_event.h"
 #include "memory.hpp"
 #include "nvs_flash.h"
+#include "nvs.h"
+#include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <cstdio>
@@ -14,6 +16,21 @@
 namespace {
 esp_netif_t* sta=nullptr;
 bool initialized=false,started=false;
+bool reconnect=false;
+TickType_t last_attempt=0;
+struct SavedWifi { uint8_t version; uint8_t enabled; wifi_config_t config; };
+bool load(SavedWifi& saved) {
+    nvs_handle_t h; if(nvs_open("vega_wifi",NVS_READONLY,&h)!=ESP_OK)return false;
+    size_t size=sizeof saved; auto e=nvs_get_blob(h,"station",&saved,&size);nvs_close(h);
+    return e==ESP_OK&&size==sizeof saved&&saved.version==1&&saved.config.sta.ssid[0];
+}
+bool save(const SavedWifi& saved) {
+    nvs_handle_t h;if(nvs_open("vega_wifi",NVS_READWRITE,&h)!=ESP_OK)return false;
+    auto e=nvs_set_blob(h,"station",&saved,sizeof saved);if(e==ESP_OK)e=nvs_commit(h);nvs_close(h);return e==ESP_OK;
+}
+void stop_radio(VegaOutput out);
+void quiet(const char*) {}
+
 
 void report(VegaOutput out,const char* what,esp_err_t e) {
     char b[128];snprintf(b,sizeof b,"%s: %s\r\n",what,esp_err_to_name(e));out(b);
@@ -41,21 +58,21 @@ bool on(VegaOutput out) {
     if(!sta){out("Station allocation failed.\r\n");return false;}
     if(!initialized){
         wifi_init_config_t cfg=WIFI_INIT_CONFIG_DEFAULT();cfg.nvs_enable=0;
-        e=esp_wifi_init(&cfg);if(e!=ESP_OK){report(out,"Wi-Fi init",e);wifi_off(out);return false;}initialized=true;
+        e=esp_wifi_init(&cfg);if(e!=ESP_OK){report(out,"Wi-Fi init",e);stop_radio(out);return false;}initialized=true;
     }
     e=esp_wifi_set_storage(WIFI_STORAGE_RAM);
     if(e==ESP_OK)e=esp_wifi_set_mode(WIFI_MODE_STA);
     if(e==ESP_OK)e=esp_wifi_start();
-    if(e!=ESP_OK){report(out,"Wi-Fi start",e);wifi_off(out);return false;}
+    if(e!=ESP_OK){report(out,"Wi-Fi start",e);stop_radio(out);return false;}
     started=true;
     vega::memory_log("Wi-Fi started");
     if(vega::memory_stats().internal_free<8192){
-        out("Wi-Fi stopped: internal memory safety margin exhausted.\r\n");wifi_off(out);return false;
+        out("Wi-Fi stopped: internal memory safety margin exhausted.\r\n");stop_radio(out);return false;
     }
     out("Wi-Fi on (station only).\r\n");memory(out);return true;
 }
-}
-void wifi_off(VegaOutput out) {
+void stop_radio(VegaOutput out) {
+    reconnect=false;
     if(started){
         esp_wifi_disconnect();
         auto e=esp_wifi_stop();if(e!=ESP_OK){report(out,"Wi-Fi stop",e);return;}started=false;
@@ -65,6 +82,50 @@ void wifi_off(VegaOutput out) {
     }
     if(sta){esp_netif_destroy_default_wifi(sta);sta=nullptr;}
     out("Wi-Fi off.\r\n");vega::memory_log("Wi-Fi off");memory(out);
+}
+}
+void wifi_off(VegaOutput out) {
+    SavedWifi saved{};
+    if(load(saved)){saved.enabled=0;if(!save(saved))out("Could not save disabled state.\r\n");}
+    wipe(&saved,sizeof saved);stop_radio(out);
+}
+void wifi_forget(VegaOutput out) {
+    stop_radio(out);nvs_handle_t h;
+    auto e=nvs_open("vega_wifi",NVS_READWRITE,&h);
+    if(e==ESP_OK){e=nvs_erase_key(h,"station");if(e==ESP_ERR_NVS_NOT_FOUND)e=ESP_OK;if(e==ESP_OK)e=nvs_commit(h);nvs_close(h);}
+    out(e==ESP_OK?"Saved network removed.\r\n":"Could not remove saved network.\r\n");
+}
+static bool start_saved(VegaOutput out,SavedWifi& saved) {
+    if(!on(out))return false;
+    reconnect=false;esp_wifi_disconnect();
+    auto e=esp_wifi_set_config(WIFI_IF_STA,&saved.config);
+    if(e==ESP_OK)e=esp_wifi_connect();
+    last_attempt=xTaskGetTickCount();reconnect=e==ESP_OK;
+    if(e!=ESP_OK){report(out,"Connect",e);return false;}
+    return true;
+}
+void wifi_boot() {
+    SavedWifi saved{};
+    if(load(saved)&&saved.enabled){
+        if(!start_saved(quiet,saved))ESP_LOGW("vega-wifi","Saved network startup failed");
+    }
+    wipe(&saved,sizeof saved);
+}
+void wifi_on(VegaOutput out) {
+    SavedWifi saved{};
+    if(load(saved)){
+        saved.enabled=1;
+        if(!save(saved))out("Could not persist enabled state.\r\n");
+        if(start_saved(out,saved))out("Connecting to saved network.\r\n");
+    }else if(on(out))out("No saved network; use WIFI CONNECT.\r\n");
+    wipe(&saved,sizeof saved);
+}
+void wifi_poll() {
+    if(!started||!reconnect)return;
+    auto now=xTaskGetTickCount();
+    if(now-last_attempt<pdMS_TO_TICKS(15000))return;
+    last_attempt=now;wifi_ap_record_t ap{};
+    if(esp_wifi_sta_get_ap_info(&ap)!=ESP_OK)esp_wifi_connect();
 }
 void wifi_status(VegaOutput out) {
     if(!started){out("Wi-Fi off.\r\n");return;}
@@ -104,20 +165,13 @@ void wifi_connect(VegaOutput out,const char* ssid,const char* password,bool lega
     size_t sl=strlen(ssid),pl=strlen(password);
     bool key=legacy?(pl==5||pl==13||((pl==10||pl==26)&&hexkey(password))):(pl>=8&&pl<=63)||(pl==64&&hexkey(password));
     if(!sl||sl>32||!key){out("Invalid SSID/key length or format.\r\n");return;}
-    if(!on(out))return;
-    esp_wifi_disconnect();
-    wifi_config_t cfg{};
-    memcpy(cfg.sta.ssid,ssid,sl);memcpy(cfg.sta.password,password,pl);
-    cfg.sta.threshold.authmode=legacy?WIFI_AUTH_WEP:WIFI_AUTH_WPA2_PSK;
-    cfg.sta.scan_method=WIFI_ALL_CHANNEL_SCAN;
-    auto e=esp_wifi_set_config(WIFI_IF_STA,&cfg);wipe(&cfg,sizeof cfg);
-    if(e==ESP_OK)e=esp_wifi_connect();
-    if(e!=ESP_OK){report(out,"Connect",e);return;}
-    out("Connecting; waiting up to 20 seconds for DHCP...\r\n");
-    for(unsigned i=0;i<40;++i){
-        wifi_ap_record_t ap{};esp_netif_ip_info_t ip{};
-        if(esp_wifi_sta_get_ap_info(&ap)==ESP_OK&&esp_netif_get_ip_info(sta,&ip)==ESP_OK&&ip.ip.addr){wifi_status(out);memory(out);return;}
-        vTaskDelay(pdMS_TO_TICKS(500));
+    SavedWifi saved{};saved.version=1;saved.enabled=1;
+    memcpy(saved.config.sta.ssid,ssid,sl);memcpy(saved.config.sta.password,password,pl);
+    saved.config.sta.threshold.authmode=legacy?WIFI_AUTH_WEP:WIFI_AUTH_WPA2_PSK;
+    saved.config.sta.scan_method=WIFI_ALL_CHANNEL_SCAN;
+    if(start_saved(out,saved)){
+        if(save(saved))out("Network saved; connecting in background.\r\n");
+        else out("Connecting; could not save network.\r\n");
     }
-    out("Connection or DHCP timed out.\r\n");wifi_off(out);
+    wipe(&saved,sizeof saved);
 }

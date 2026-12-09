@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "fabgl.h"
+#include "console_theme.hpp"
 #include "soundgen.h"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
@@ -82,7 +83,7 @@ void show_splash(fabgl::VGA16Controller& display,bool sd_ok) {
 void show_boot_header(fabgl::VGA16Controller& display, fabgl::Terminal& term) {
     fabgl::Canvas cv(&display);
     term.enableCursor(false);
-    term.write("\x1b[40;92m\x1b[2J\x1b[H");
+    theme_clear(term);
     const int rows=term.getRows();
     const int height=cv.getHeight(), width=cv.getWidth();
     if(rows<10||height<160||width<400) {
@@ -96,6 +97,7 @@ void show_boot_header(fabgl::VGA16Controller& display, fabgl::Terminal& term) {
     for(int i=0;i<reserve;++i)term.write("\r\n");
     term.flush(false);
     cv.selectFont(&fabgl::FONT_8x16);
+    rect(cv,0,0,width,64,C::Black);
     rect(cv,8,6,56,44,C::Cyan);
     rect(cv,10,8,52,40,C::Blue);
     for(int r=0;r<12;++r)for(int c=0;c<16;++c){

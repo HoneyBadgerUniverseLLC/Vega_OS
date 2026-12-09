@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "fabgl.h"
+#include "console_theme.hpp"
 #include "tessera_app.hpp"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -70,7 +71,7 @@ public:
     void sleep(unsigned ms) override {vTaskDelay(pdMS_TO_TICKS(ms));}
     void end() override {
         cv.waitCompletion(false);
-        term.write("\x1b[40;92m\x1b[2J\x1b[H");
+        theme_clear(term);
         term.enableCursor(true);
     }
 };

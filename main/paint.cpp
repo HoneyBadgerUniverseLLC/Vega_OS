@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "fabgl.h"
+#include "console_theme.hpp"
 #include "memory.hpp"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -50,5 +51,5 @@ void run_paint(fabgl::VGA16Controller& display,fabgl::Terminal& term){
         c.setBrushColor(colors[ink]);c.fillRectangle(550,260,571,279);
         c.waitCompletion(false);
     }
-    c.waitCompletion(false);term.write("\x1b[40;92m\x1b[2J\x1b[H");term.enableCursor(true);
+    c.waitCompletion(false);theme_clear(term);term.enableCursor(true);
 }
