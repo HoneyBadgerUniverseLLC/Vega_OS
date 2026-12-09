@@ -56,3 +56,21 @@ The 63b9761 build was flashed and booted on VGA32. Boot log confirms 8 MB PSRAM 
 ## 2026-12-09: remote console
 
 Added an opt-in WPA2/WPA3 LAN service, per-request challenge/HMAC authentication, a single foreground command dispatcher and Mac Python client. TesseraGrid and Paint export compact application state previews. Host tests cover client HMAC and socket framing; actual firmware build and board tests remain pending. The protocol does not encrypt or authenticate replies, and is not intended for untrusted networks.
+
+## 2026-12-09 remote console
+
+- Firmware 533fb12 flashed and booted on the physical VGA32. Both flash
+  writes verified; PSRAM memory test, SD, VGA, audio and shell passed.
+  Wi-Fi-started shell heap was 19,300 bytes internal, 4,146,036 bytes
+  mapped PSRAM. Board responded at its LAN IP on TCP 4627.
+- Mac Terminal's Python socket failed with errno 65, while netcat
+  connected and received VEGA1. The optional netcat byte transport
+  resolved the symptom without changing privacy settings.
+- Physical operator confirmed authenticated remote console and
+  TesseraGrid simultaneously visible on Mac (monochrome preview) and
+  VGA (color). Mac launcher and Keychain option installed.
+- TLS PSK client passed encrypted socketpair loopback using a synthetic
+  test key. All host test suites passed. Firmware TLS and reboot
+  persistence are experimental and not yet tested on hardware.
+- Unfinished binary transfer edits preserved separately in a local
+  patch; not part of the TLS firmware change.
