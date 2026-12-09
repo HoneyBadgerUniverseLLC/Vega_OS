@@ -16,6 +16,9 @@ The shell's root is /VEGA on the SD card. Absolute and relative paths, quoted ar
 | echo, clear | Text and terminal controls |
 | uname, hostname, whoami, env, date | Native system information; date requires a set clock |
 | which, man | Builtin lookup and command overview |
+| write file text, append file text | Create a new text file or append to an existing file under /DATA |
+| source file | Execute a bounded native utility script |
+| status | Show the last native utility result (0 success, 1 failure) |
 
 Examples:
 
@@ -26,6 +29,17 @@ Examples:
     vega:/DATA$ cp /SYSTEM/BOOT.TXT DEMO.TXT
     vega:/DATA$ grep Vega DEMO.TXT
 
-Text input is bounded to 64 KiB per file, display output to 8 KiB, text lines to 255 bytes and listings to 128 entries. FAT filename restrictions apply. There are no pipes, redirection, glob expansion, Unix users, processes, executable loading or scripting yet. The host tests cover basic command behavior and write restrictions; physical SD qualification remains pending.
+Text input is bounded to 64 KiB per file, display output to 8 KiB, text lines to 255 bytes and listings to 128 entries. FAT filename restrictions apply. There are no pipes, redirection, glob expansion, Unix users, processes or executable loading yet. The host tests cover basic command behavior and write restrictions; physical SD qualification remains pending.
+
+## Local scripts
+
+Use `write` to create a new file without overwriting and `append` to add a line to an existing file.
+
+    write DEMO.VSH "echo Hello Vega"
+    append DEMO.VSH "ls -l"
+    source DEMO.VSH
+    status
+
+Scripts are plain ASCII text, at most 4 KiB and 32 lines. Blank lines and lines beginning with # are ignored; CRLF and LF are accepted. Only native shell utilities are available, not hardware commands or apps. Scripts stop at the first failed or unrecognized command. Nested scripts are disabled; scripts share the current directory and have no rollback. The same /DATA write restriction applies. Status describes the last recognized native utility, not firmware applications. grep returns failure when no lines match. There is no startup script, variable expansion or control flow yet.
 
 Burrows is the planned graphical desktop environment. The shell remains usable without it.

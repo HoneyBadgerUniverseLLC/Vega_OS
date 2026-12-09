@@ -6,6 +6,8 @@
 #include <cstring>
 #include <ctime>
 #include <cerrno>
+#include <cstdlib>
+#include <memory>
 #include <dirent.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -13,7 +15,7 @@
 namespace vega {
 namespace {
 constexpr size_t PATH=96, INPUT=192, LIMIT=65536;
-const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq"};
+const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq","write","append","source","status"};
 bool eq(const char*a,const char*b){while(*a&&*b&&tolower((unsigned char)*a)==tolower((unsigned char)*b)){++a;++b;}return !*a&&!*b;}
 bool known(const char*s){for(auto n:names)if(eq(s,n))return true;return false;}
 int split(const char*s,char*b,char**a){
@@ -57,27 +59,75 @@ struct Out {ShellOut f;void*c;ShellYield y;
 bool countarg(const char*s,unsigned&n){n=0;if(!*s)return false;for(;*s;++s){if(*s<'0'||*s>'9'||n>100)return false;n=n*10+unsigned(*s-'0');}return n>0&&n<=100;}
 }
 bool UnixShell::run(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield yield){
-    Out o{f,ctx,yield};while(*line==' ')++line;
+    Out o{f,ctx,yield};while(*line==' '||*line=='\t')++line;
     char first[32]={};size_t k=0;while(line[k]&&line[k]!=' '&&line[k]!='\t'&&k<31){first[k]=line[k];++k;}
     if(!known(first))return false;
-    auto msg=[&](const char*s){o.line(s);return true;};
+    const int previous=status_;
+    status_=0;
+    auto msg=[&](const char*s){status_=1;o.line(s);return true;};
+    auto info=[&](const char*s){o.line(s);return true;};
     if(strlen(line)>=INPUT)return msg("shell: command too long");
     char b[INPUT];char*a[12];int n=split(line,b,a);
     if(n<1)return msg("shell: invalid arguments or unsupported operator");
     auto is=[&](const char*s){return eq(a[0],s);};
     auto path=[&](const char*s,char*v,char*p){if(!norm(cwd_,s,v))return false;int z=snprintf(p,192,"%s%s",root_,v);return z>0&&z<192;};
-    if(is("pwd"))return msg(cwd_);
+    if(is("status")){if(n!=1)return msg("usage: status");o.num(previous);o.put("\r\n");status_=previous;return true;}
+    if(is("pwd"))return info(cwd_);
     if(is("clear")){o.put("\x1b[2J\x1b[H");return true;}
     if(is("echo")){for(int i=1;i<n;++i){if(i>1)o.put(" ");o.safe(a[i]);}o.put("\r\n");return true;}
-    if(is("uname"))return msg(n>1?"Vega/OS 0.1.0-dev ESP32 Xtensa LX6":"Vega/OS");
-    if(is("hostname")||is("whoami"))return msg("vega");
-    if(is("env")){o.put("HOME=/DATA\r\nSHELL=vega\r\nPWD=");return msg(cwd_);}
-    if(is("date")){time_t now=time(nullptr);if(now<1577836800)return msg("date: clock not set");struct tm t{};gmtime_r(&now,&t);char s[48];strftime(s,sizeof s,"%Y-%m-%d %H:%M:%S UTC",&t);return msg(s);}
-    if(is("which"))return msg(n==2&&known(a[1])?"Vega shell builtin":"which: not found");
-    if(is("man")){o.put("Native Vega utilities (not GNU):\r\n");for(auto s:names){o.put(s);o.put(" ");}o.put("\r\nPaths: /DATA writable; /SYSTEM and /BASIC read-only.\r\nls [-l] [path]; head/tail [-n N] file; grep text file\r\ncp/mv src dst (no overwrite); rm -f file (no recursion).\r\n");return true;}
-    if(is("basename")||is("dirname")){if(n!=2)return msg("usage: basename/dirname path");char v[PATH];if(!norm(cwd_,a[1],v))return msg("invalid path");char*s=strrchr(v,'/');if(is("basename"))return msg(s[1]?s+1:"/");if(s==v)s[1]=0;else *s=0;return msg(v);}
+    if(is("uname"))return info(n>1?"Vega/OS 0.1.0-dev ESP32 Xtensa LX6":"Vega/OS");
+    if(is("hostname")||is("whoami"))return info("vega");
+    if(is("env")){o.put("HOME=/DATA\r\nSHELL=vega\r\nPWD=");return info(cwd_);}
+    if(is("date")){time_t now=time(nullptr);if(now<1577836800)return msg("date: clock not set");struct tm t{};gmtime_r(&now,&t);char s[48];strftime(s,sizeof s,"%Y-%m-%d %H:%M:%S UTC",&t);return info(s);}
+    if(is("which"))return n==2&&known(a[1])?info("Vega shell builtin"):msg("which: not found");
+    if(is("man")){o.put("Native Vega utilities (not GNU):\r\n");for(auto s:names){o.put(s);o.put(" ");}o.put("\r\nPaths: /DATA writable; /SYSTEM and /BASIC read-only.\r\nls [-l] [path]; head/tail [-n N] file; grep text file\r\ncp/mv src dst (no overwrite); rm -f file (no recursion).\r\nwrite file text; append file text; source file; status\r\n");return true;}
+    if(is("basename")||is("dirname")){if(n!=2)return msg("usage: basename/dirname path");char v[PATH];if(!norm(cwd_,a[1],v))return msg("invalid path");char*s=strrchr(v,'/');if(is("basename"))return info(s[1]?s+1:"/");if(s==v)s[1]=0;else *s=0;return info(v);}
     if(!mounted)return msg("SD unavailable");
     char v[PATH],p[192];struct stat st{};
+    if(is("write")||is("append")){
+        if(n<3||!path(a[1],v,p)||!writable(v))return msg("usage: write/append /DATA/file text");
+        bool append=is("append");
+        if(append&&!regular(p,st))return msg("append: existing regular file required");
+        int fd=open(p,append?(O_WRONLY|O_APPEND):(O_WRONLY|O_CREAT|O_EXCL),0666);
+        if(fd<0)return msg(append?"append: open failed":"write: create failed (no overwrite)");
+        char data[INPUT];size_t used=0;
+        for(int i=2;i<n;++i){if(i>2)data[used++]=' ';size_t len=strlen(a[i]);memcpy(data+used,a[i],len);used+=len;}
+        data[used++]='\n';
+        size_t done=0;while(done<used){ssize_t w=::write(fd,data+done,used-done);if(w<=0)break;done+=size_t(w);}
+        bool ok=close(fd)==0&&done==used;
+        if(!ok){if(!append)unlink(p);return msg(append?"append: failed; partial data possible":"write: failed");}
+        return true;
+    }
+    if(is("source")){
+        if(sourcing_)return msg("source: nested scripts disabled");
+        if(n!=2||!path(a[1],v,p)||!regular(p,st))return msg("usage: source file");
+        constexpr size_t MAX_SCRIPT=4096;
+        if(st.st_size<0||st.st_size>static_cast<off_t>(MAX_SCRIPT))return msg("source: 4 KiB limit");
+        std::unique_ptr<char,decltype(&free)> script(static_cast<char*>(malloc(MAX_SCRIPT+1)),free);
+        if(!script)return msg("source: insufficient memory");
+        FILE* in=fopen(p,"rb");if(!in)return msg("source: open failed");
+        size_t len=fread(script.get(),1,MAX_SCRIPT+1,in);bool ok=!ferror(in)&&len<=MAX_SCRIPT;
+        fclose(in);if(!ok)return msg("source: read failed or file too large");
+        script.get()[len]=0;
+        unsigned commands=0;size_t line_len=0;
+        for(size_t i=0;i<len;++i){unsigned char c=script.get()[i];if(c=='\n'){++commands;line_len=0;}else{if((c=='\r'&&i+1<len&&script.get()[i+1]!='\n')||(c!='\r'&&c!='\t'&&(c<32||c>126)))return msg("source: invalid text");if(++line_len>=INPUT)return msg("source: line too long");}}
+        if(len&&script.get()[len-1]!='\n')++commands;
+        if(commands>32)return msg("source: 32 line limit");
+        sourcing_=true;unsigned number=0;
+        char* cursor=script.get();
+        while(*cursor){
+            ++number;char* row=cursor;char* end=strchr(cursor,'\n');
+            if(end){*end=0;cursor=end+1;}else cursor+=strlen(cursor);
+            size_t count=strlen(row);if(count&&row[count-1]=='\r')row[count-1]=0;
+            while(*row==' '||*row=='\t')++row;
+            if(!*row||*row=='#')continue;
+            if(!run(row,mounted,f,ctx,yield)||status_!=0){
+                sourcing_=false;o.put("source: stopped at line ");o.num(number);o.put("\r\n");status_=1;return true;
+            }
+            o.tick();
+        }
+        sourcing_=false;status_=0;return true;
+    }
     if(is("cd")){if(n>2||!path(n==2?a[1]:"/DATA",v,p)||stat(p,&st)||!S_ISDIR(st.st_mode))return msg("cd: directory unavailable");strcpy(cwd_,v);return true;}
     if(is("ls")||is("du")){
         bool detail=is("du")||(n>1&&!strcmp(a[1],"-l"));int arg=n>1&&!strcmp(a[1],"-l")?2:1;
@@ -87,7 +137,7 @@ bool UnixShell::run(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield 
             char child[320];int z=snprintf(child,sizeof child,"%s/%s",p,e->d_name);if(z<0||size_t(z)>=sizeof child)continue;
             struct stat t{};bool ok=stat(child,&t)==0;if(ok&&S_ISREG(t.st_mode))total+=t.st_size;
             if(!is("du")){if(detail){o.put(ok&&S_ISDIR(t.st_mode)?"d ":"- ");o.num(ok?t.st_size:0);o.put(" ");}o.safe(e->d_name);if(ok&&S_ISDIR(t.st_mode))o.put("/");o.put("\r\n");}
-            o.tick();if(++count==128){o.line("listing limit reached");break;}
+            o.tick();if(++count==128){o.line("listing limit reached");status_=1;break;}
         }closedir(d);if(is("du")){o.num(total);o.line(" bytes (direct files only)");}return true;
     }
     if(is("cp")||is("mv")){
@@ -123,15 +173,16 @@ bool UnixShell::run(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield 
         char row[256],prev[256]={};bool have=false;unsigned index=0;
         while(fgets(row,sizeof row,in)){
             size_t len=strlen(row);bool complete=len&&row[len-1]=='\n';if(complete)row[--len]=0;if(len&&row[len-1]=='\r')row[--len]=0;
-            if(!complete&&!feof(in)){o.line("line exceeds 255 bytes; stopped");break;}
+            if(!complete&&!feof(in)){o.line("line exceeds 255 bytes; stopped");status_=1;break;}
             if(is("head")&&index>=lines)break;
             bool show=(!is("tail")||index+lines>=nl)&&(!pattern||strstr(row,pattern))&&(!is("uniq")||!have||strcmp(row,prev));
             ++index;
             if(is("uniq")){strcpy(prev,row);have=true;}
-            if(show){if(printed+len+2>8192){o.line("output limit reached");break;}o.line(row);printed+=len+2;}
+            if(show){if(printed+len+2>8192){o.line("output limit reached");status_=1;break;}o.line(row);printed+=len+2;}
             o.tick();
         }
     }
-    bool error=ferror(in);fclose(in);if(error)o.line("read error");return true;
+    if(is("grep")&&!printed)status_=1;
+    bool error=ferror(in);fclose(in);if(error){o.line("read error");status_=1;}return true;
 }
 }

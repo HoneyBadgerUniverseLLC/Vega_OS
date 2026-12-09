@@ -48,3 +48,7 @@ Physical shell photo shows WIFI CONNECT first rejected key format, then refused 
 Added shared PSRAM-only application buffers, migrated Notes (64 KiB), Paint and Wi-Fi scan results, configured eligible Wi-Fi/lwIP PSRAM allocation and reduced fixed station buffers. Added staged heap logging and explicit internal/DMA admission checks. See [memory architecture](memory.md). Firmware and physical validation pending.
 
 - Console palette and persistent station settings: host regression suite passed. Firmware and physical display/reconnect checks pending. Existing Wi-Fi settings were RAM-only; enter credentials once on the new firmware.
+
+## 2026-12-09: native shell scripts
+
+The 63b9761 build was flashed and booted on VGA32. Boot log confirms 8 MB PSRAM detection and memory test, SD mount, VGA, audio and shell readiness; the owner exercised the firmware and reported no functional problems so far, with console themes still needing refinement. Added native write/append, status, and bounded source scripts. Host regression tests cover creation, no-overwrite, protected paths, script failure and size limits. New script commands have not yet been exercised on the physical board.
