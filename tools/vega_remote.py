@@ -9,6 +9,7 @@ import ipaddress
 import os
 import select
 import socket
+import ssl
 import subprocess
 import sys
 import termios
@@ -57,13 +58,76 @@ class NetcatTransport:
         self.process.stdout.close()
 
 
+class TLSTransport:
+    """TLS 1.2 PSK over a socket or the macOS netcat byte stream."""
+    def __init__(self, raw, key):
+        if not getattr(ssl, "HAS_PSK", False):
+            raise ValueError("TLS PSK requires Python 3.13+ with PSK support")
+        self.raw = raw
+        self.incoming, self.outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        # PSK authenticates both peers; no certificate is used.
+        ctx.verify_mode = ssl.CERT_NONE
+        ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+        ctx.set_ciphers("PSK-AES128-GCM-SHA256")
+        ctx.set_psk_client_callback(lambda hint: ("vega", key))
+        self.tls = ctx.wrap_bio(self.incoming, self.outgoing, server_side=False)
+        self._operate(self.tls.do_handshake)
+        if self.tls.cipher()[0] != "PSK-AES128-GCM-SHA256":
+            raise ValueError("Unexpected TLS cipher")
+
+    def fileno(self):
+        return self.raw.fileno()
+
+    def pending(self):
+        return self.tls.pending() or self.incoming.pending
+
+    def _flush(self):
+        while self.outgoing.pending:
+            self.raw.sendall(self.outgoing.read())
+
+    def _operate(self, operation):
+        import time
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                result = operation()
+                self._flush()
+                return result
+            except ssl.SSLWantWriteError:
+                self._flush()
+            except ssl.SSLWantReadError:
+                self._flush()
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not select.select([self.raw], [], [], remaining)[0]:
+                    raise TimeoutError("TLS receive timed out")
+                data = self.raw.recv(16384)
+                if not data:
+                    raise EOFError("TLS peer disconnected")
+                self.incoming.write(data)
+
+    def recv(self, size):
+        return self._operate(lambda: self.tls.read(size))
+
+    def sendall(self, data):
+        while data:
+            n = self._operate(lambda: self.tls.write(data))
+            data = data[n:]
+
+
+def readable(transport, timeout):
+    return bool(getattr(transport, "pending", lambda: 0)() or
+                select.select([transport], [], [], timeout)[0])
+
+
 class Console:
     def __init__(self, sock, key):
         self.sock, self.key = sock, key
         self.buffer = bytearray()
         self.seq = 0
         while b"\n" not in self.buffer:
-            if not select.select([self.sock], [], [], 10)[0]:
+            if not readable(self.sock, 10):
                 raise TimeoutError("Vega greeting timed out")
             self.receive()
         greeting = self.pop()
@@ -150,7 +214,7 @@ class Console:
                         if not accepted:
                             return False
                 readers = [self.sock] + ([fd] if interactive and accepted else [])
-                ready, _, _ = select.select(readers, [], [], None)
+                ready = [self.sock] if getattr(self.sock, "pending", lambda: 0)() else select.select(readers, [], [], None)[0]
                 if self.sock in ready:
                     self.receive()
                 if fd in ready:
@@ -170,6 +234,7 @@ def main():
     parser.add_argument("command", nargs="*", help="one command; omit for interactive console")
     parser.add_argument("--transport", choices=("socket", "nc"), default="socket", help="nc uses macOS netcat for the TCP connection")
     parser.add_argument("--keychain", action="store_true", help="read the session key from macOS Keychain")
+    parser.add_argument("--tls", action="store_true", help="require TLS PSK; never fall back to plaintext")
     args = parser.parse_args()
     try:
         if args.keychain:
@@ -186,13 +251,14 @@ def main():
         if len(secret) != 32:
             raise ValueError("expected a 64-digit hexadecimal session key")
         transport = NetcatTransport(args.host) if args.transport == "nc" else socket.create_connection((args.host, 4627), timeout=10)
-        with transport as sock:
+        with transport as raw:
+            if isinstance(raw, socket.socket):
+                raw.settimeout(None)
+            sock = TLSTransport(raw, secret) if args.tls else raw
             console = Console(sock, secret)
-            if isinstance(sock, socket.socket):
-                sock.settimeout(None)
             console.send("PING")
             while b"\n" not in console.buffer:
-                if not select.select([sock], [], [], 10)[0]:
+                if not readable(sock, 10):
                     raise TimeoutError("Vega authentication timed out")
                 console.receive()
             if console.pop() != b"PONG":

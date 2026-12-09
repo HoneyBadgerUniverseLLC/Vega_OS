@@ -4,6 +4,8 @@ import hmac
 import importlib.util
 import pathlib
 import socket
+import ssl
+import threading
 import unittest
 
 spec = importlib.util.spec_from_file_location("vega_remote", pathlib.Path(__file__).resolve().parents[1] / "tools/vega_remote.py")
@@ -36,6 +38,37 @@ class RemoteClientTests(unittest.TestCase):
             self.assertEqual(c.pop(), b"O 68656c6c6f")
             self.assertEqual(c.pop(), b"DONE")
             self.assertIsNone(c.pop())
+
+    @unittest.skipUnless(getattr(ssl, "HAS_PSK", False), "PSK unavailable")
+    def test_tls_transport(self):
+        a, b = socket.socketpair()
+        key = bytes(range(32))  # public synthetic fixture
+        nonce = b"0123456789abcdef0123456789abcdef"
+        failures = []
+        def server():
+            try:
+                ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+                ctx.set_ciphers("PSK-AES128-GCM-SHA256")
+                ctx.set_psk_server_callback(lambda identity: key if identity == "vega" else b"")
+                with ctx.wrap_socket(b, server_side=True) as peer:
+                    peer.sendall(b"VEGA1 " + nonce + b"\n")
+                    self.assertEqual(peer.recv(512), remote.packet(key, nonce.decode(), 0, "PING"))
+                    peer.sendall(b"PONG\n")
+            except Exception as error:
+                failures.append(error)
+        b.settimeout(5)
+        thread = threading.Thread(target=server, daemon=True)
+        thread.start()
+        with a:
+            transport = remote.TLSTransport(a, key)
+            c = remote.Console(transport, key)
+            c.send("PING")
+            c.receive()
+            self.assertEqual(c.pop(), b"PONG")
+        thread.join(6)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(failures, [])
 
 
 if __name__ == "__main__":
