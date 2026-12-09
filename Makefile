@@ -7,3 +7,5 @@ test:
 	$(CC) -std=c11 -Wall -Wextra -Werror apps/tesseragrid/engine_test.c -o .host-build/tessera_engine_test
 	.host-build/tessera_engine_test
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -c apps/tesseragrid/tessera_app.cpp -o .host-build/tessera_app.o
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/app_core.cpp tests/app_core_test.cpp -o .host-build/app_core_test
+	.host-build/app_core_test

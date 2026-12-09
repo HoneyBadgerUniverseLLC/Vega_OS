@@ -1,0 +1,50 @@
+# Vega/OS applications and system direction
+
+Vega/OS is a standalone personal computer first, and an intelligent peripheral second. The long-term target is a compact, late-1990s-style computing environment: local files, productivity tools, programming, graphics, games, networking and a usable desktop. It is not a Windows clone and does not need a host for everyday use.
+
+## Applications
+
+| Application | Initial implementation | Next steps |
+|---|---|---|
+| Application menu | APPS command | Desktop launcher and application registry |
+| Calculator | CALC, signed integer arithmetic | Decimal arithmetic, history, graphical keypad |
+| Calendar | CALENDAR YYYY MM | RTC/NTP date, appointments, reminders |
+| Files | FILES, bounded user directory listing | Navigation, copy, rename, explicit deletion confirmation |
+| Viewer | VIEW, bounded text preview | Paging, find, multiple document formats |
+| Hex viewer | HEX, bounded binary preview | Offset navigation, search |
+| Notes | NOTES NAME.TXT, 16 KiB PSRAM scratchpad, create-only save | Open/edit/save existing files, undo, atomic replacement and recovery |
+| Paint | PAINT, 32x24 eight-color keyboard sketchpad | PS/2 mouse, brushes, SD image files |
+| TesseraGrid | Firmware-resident; native graphics verified | Controls and long-duration qualification |
+| System information | SYS, MEM, PSRAM | Graphical settings, storage and resource monitor |
+| BASIC | Sample source only | HB BASIC interpreter, graphics and files |
+| Clock | Planned | NTP, time zone, alarms |
+| Address book | Planned | Local CSV contacts |
+| Spreadsheet | Planned | Small cell grid, formula parser, CSV |
+| Database | Planned | Bounded local records and indexes |
+| Terminal | Planned | Authenticated remote protocols and serial tools |
+| Audio player | Planned | WAV/PCM playback and volume control |
+| Image viewer | Planned | Bounded BMP decoder, then other formats |
+| Games | Planned | Reversi, Snake, Mines and other native games |
+| Desktop | Planned | Burrows-style launcher, windows, menus, focus and clipping |
+| SDK | Planned | Portable application interface and host tests |
+
+New APPS suite is source-implemented, host-tested for its portable core, and pending firmware build and physical hardware qualification. No existing SD file is intentionally overwritten by Notes. A failed write can leave a partial new file; inspect it before retrying. Paint currently has no persistence. File previews are limited to 2 KiB text and 256 bytes hex. Filenames are limited to FAT 8.3 names in /VEGA/DATA. Notes is append-oriented with backspace on the current line, not a full editor.
+
+## Resource and lifecycle design
+
+- One foreground application owns the display and keyboard at a time; return to shell on exit.
+- Keep essential tools in firmware and user files on SD; no app loading from SD until a versioned format and validation exist.
+- Use explicit PSRAM allocations for application data. The first notes buffer is 16 KiB; it is freed on exit. Ordinary allocations and VGA DMA remain internal.
+- Preserve the currently proven 4 MiB mapped external heap; the other 4 MiB is physical but not yet available to application code.
+- Measure internal/DMA free heap, largest blocks, display latency, file I/O, flash usage and repeated launch/exit stability.
+- No unauthenticated remote control, no default network listeners, no SD formatting on mount failure.
+- Maintain the known-good boot image and factory backup. Flash only with explicit approval.
+
+## Qualification sequence
+
+1. Build firmware and verify image size against the factory app partition.
+2. On hardware, exercise APPS, arithmetic, calendar, bounded file previews, create a new disposable note, verify exact contents and refusal to overwrite, and PAINT controls.
+3. Repeat launches and exits with MEM before/after. Test no SD and PSRAM allocation failure paths.
+4. Test Wi-Fi, mouse and audio individually. Only then introduce desktop windowing, richer document tools, network services and SDK integration.
+
+Existing TesseraGrid and green console behavior should remain unchanged.

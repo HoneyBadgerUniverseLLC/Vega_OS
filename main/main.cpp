@@ -3,6 +3,7 @@
 #include "storage.hpp"
 #include "network.hpp"
 #include "psram_lab.hpp"
+#include "native_apps.hpp"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
 #include "esp_chip_info.h"
@@ -74,7 +75,8 @@ static void connect_prompt(bool legacy) {
 
 static void execute(char* line) {
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST\r\n");
+    if(run_native_app(line,sd_ok,display,term)) return;
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  APPS\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | OFF\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) connect_prompt(false);

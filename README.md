@@ -46,6 +46,10 @@ Mouse input, audio, graphical desktop and coprocessor mode are future developmen
 
 TesseraGrid is compiled directly into the firmware, not installed as a separate application. It is the first firmware-resident TesseraGrid in the Honey Badger OS family: a little Easter egg with an entire cellular universe inside. The native VGA port runs on the physical VGA32 board. The photograph shows Conway's Life at generation 88, population 297, with wrapping enabled. Type `TESSERA` at the shell. See [the application notes](apps/tesseragrid/README.md). Individual controls and extended stability remain to be tested.
 
+## Native applications
+
+The next firmware adds `APPS`, `CALC`, `CALENDAR`, `FILES`, `VIEW`, `HEX`, `NOTES` and `PAINT`. These are firmware-resident tools, with a PSRAM-backed scratchpad and an SD user-data directory. The application core passes host tests; physical hardware qualification of the new tools is pending. See the [application suite and development plan](docs/applications.md).
+
 ## External RAM diagnostic
 
 The physical board has 8 MiB of PSRAM, of which 4 MiB is directly mapped. `PSRAM TEST` successfully wrote and verified 3,145,728 bytes with two address-dependent patterns in 2.934 seconds. Bank switching for the remaining memory is untested. See [memory qualification](docs/psram.md).
