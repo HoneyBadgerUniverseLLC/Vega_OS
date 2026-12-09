@@ -1,0 +1,1 @@
+{"version":"2.0.0","tasks":[{"label":"Vega: host tests","type":"shell","command":"make test","group":"test","problemMatcher":[]},{"label":"Vega: ESP-IDF build","type":"shell","command":"idf.py build","group":"build","problemMatcher":[]}]}
