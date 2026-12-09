@@ -6,37 +6,40 @@ firmware. The same shell and native application protocol runs inside TLS.
 
 ## Pair once
 
-On the physical VGA console, while associated with a trusted WPA2/WPA3
-network, type REMOTE PAIR. Vega generates a random key, saves it in NVS,
-and displays it on the VGA screen. On the Mac, use the existing launcher:
+USB pairing avoids manual key transcription. On the Mac with the board
+connected, run `vega pair` (or `vega pair-usb`). At the physical VGA
+console, type `REMOTE USB`. This arms a one-shot UART receiver for 60
+seconds. The Mac generates a random 256-bit credential, sends it over
+the attached USB cable only after the ready marker, and saves it in
+macOS Keychain after Vega acknowledges the NVS write. No key is displayed
+or placed in command arguments. The old ephemeral Keychain entry is
+untouched; the TLS pairing uses a distinct service name.
 
-    vega pair
-    vega --tls
+Thereafter `vega` opens the encrypted console. A Keychain authorization
+dialog may appear the first time the client accesses the new entry.
+The board and Mac retain their credentials across reboots. The Mac
+launcher uses the known local host and USB port (VEGA_HOST and
+VEGA_USB_PORT can override them).
 
-Enter the displayed key at the hidden Keychain password and confirmation
-prompts. Do not put it in a command line or file. The launcher is not
-switched to TLS by default until the physical board is upgraded and tested.
-Without the launcher:
+The USB cable must be physically trusted. The one-shot receiver is
+available only after the local console command and is not exposed over
+Wi-Fi. A failed save can be retried without typing a key. The serial
+provisioning path is not itself encrypted, and the firmware NVS record
+remains unencrypted at rest.
 
-    python3 tools/vega_remote.py --transport nc --keychain --tls 192.168.1.184
-
-Use the actual IP. TLS requires Python 3.13+ with OpenSSL PSK support.
-The netcat transport works around a Python socket error seen on macOS;
-it carries TLS ciphertext, not plaintext application data.
-
-At Vega:
+Physical-console commands:
 
 - REMOTE: show service status.
-- REMOTE PAIR: create a new pairing, invalidating the old one.
-- REMOTE KEY: display the saved key on the physical console.
+- REMOTE USB: authorize one-time USB pairing.
 - REMOTE OFF: stop the service and disable automatic restart.
 - REMOTE ON: resume the existing pairing.
-- REMOTE FORGET: revoke and erase the saved pairing from the active NVS record.
+- REMOTE FORGET: revoke the saved pairing.
+- REMOTE PAIR and REMOTE KEY: legacy manual pairing/display options.
 
-The service automatically starts on the paired WPA2/WPA3 SSID after boot
-and DHCP. It stops if that association or address changes. It will retry
-on the paired network only, provided it was left enabled. Wi-Fi changes
-initiated at the physical console disable automatic remote startup.
+The listener automatically restarts on the paired WPA2/WPA3 SSID after
+boot and DHCP. Wi-Fi changes initiated at the console disable automatic
+remote startup. TLS requires Python 3.13+ with OpenSSL PSK support.
+The netcat transport carries TLS ciphertext.
 
 ## Commands
 
@@ -76,7 +79,7 @@ writes are restricted to /DATA. Binary transfer remains separate work.
 
 The older firmware uses REMOTE ON to generate an ephemeral key and
 HMAC-authenticated but unencrypted TCP. The Mac client still supports
-that firmware without --tls. It must not be mistaken for the new
+that firmware without --tls (launcher: vega legacy). It must not be mistaken for the new
 encrypted transport. Upgrade and re-pair before using the TLS mode.
 
 ## Wire protocol
