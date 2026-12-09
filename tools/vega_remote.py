@@ -169,9 +169,20 @@ def main():
     parser.add_argument("host", help="Vega IPv4 address")
     parser.add_argument("command", nargs="*", help="one command; omit for interactive console")
     parser.add_argument("--transport", choices=("socket", "nc"), default="socket", help="nc uses macOS netcat for the TCP connection")
+    parser.add_argument("--keychain", action="store_true", help="read the session key from macOS Keychain")
     args = parser.parse_args()
     try:
-        secret = bytes.fromhex(getpass.getpass("Vega session key: "))
+        if args.keychain:
+            result = subprocess.run(
+                ["/usr/bin/security", "find-generic-password", "-a", getpass.getuser(),
+                 "-s", "Vega/OS " + args.host, "-w"],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+            )
+            if result.returncode:
+                raise ValueError("No saved Vega key; run vega pair")
+            secret = bytes.fromhex(result.stdout.decode("ascii").strip())
+        else:
+            secret = bytes.fromhex(getpass.getpass("Vega session key: "))
         if len(secret) != 32:
             raise ValueError("expected a 64-digit hexadecimal session key")
         transport = NetcatTransport(args.host) if args.transport == "nc" else socket.create_connection((args.host, 4627), timeout=10)
