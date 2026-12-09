@@ -4,7 +4,11 @@ An experimental operating environment for the LILYGO TTGO VGA32 V1.4 (ESP32), de
 
 **Running on real hardware since December 8, 2026.**
 
-## First light
+## First light — December 8, 2026
+
+![Vega/OS on real hardware, green VGA terminal, VGA32 board and the original workbench](docs/images/first-light.webp)
+
+*A completely unnecessary computer that absolutely needed to exist.*
 
 A board from the parts drawer, a PS/2 keyboard, a VGA monitor and a 4 GB microSD card. No particular reason not to.
 
