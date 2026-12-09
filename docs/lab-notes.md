@@ -38,3 +38,7 @@ The user reported the graphical startup screen was visible only briefly on the p
 ## Compact boot header — 2026-12-09
 
 Added a smaller version of the startup artwork above the normal shell, with a pixel-art badger, Vega wordmark, LLC branding and a divider. HEADER redraws the compact banner; SPLASH returns to it. Normal scrolling and clear commands remain unchanged. Firmware build and physical verification pending.
+
+## Wi-Fi heap guard — 2026-12-09
+
+Physical shell photo shows WIFI CONNECT first rejected key format, then refused startup due to the 64000-byte internal-heap guard. Chime generator now has scoped lifetime so its destructor releases audio DMA allocations; scan results allocated only while scanning, preferably in PSRAM. Guard retained and reports actual heap. Cause of low heap is not yet proven; validate before/after boot logs and WIFI SCAN on board.

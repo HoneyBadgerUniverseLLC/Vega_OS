@@ -2,6 +2,7 @@
 #include "fabgl.h"
 #include "soundgen.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <cstring>
@@ -123,18 +124,22 @@ void show_boot_header(fabgl::VGA16Controller& display, fabgl::Terminal& term) {
 void play_startup_chime() {
     // Original three-tone rising chord with a soft stepped decay.
     // VGA32 uses the onboard DAC on GPIO25; no external pin changes.
-    static fabgl::SoundGenerator sound;
-    sound.setVolume(40);
-    sound.playSound(fabgl::SineWaveformGenerator(),330,660,55);
-    vTaskDelay(pdMS_TO_TICKS(65));
-    sound.playSound(fabgl::SineWaveformGenerator(),494,595,44);
-    vTaskDelay(pdMS_TO_TICKS(65));
-    sound.playSound(fabgl::SineWaveformGenerator(),660,530,36);
-    for(int volume=40;volume>0;volume-=5) {
-        sound.setVolume(volume);
+    const size_t before=heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    {
+        fabgl::SoundGenerator sound;
+        sound.setVolume(40);
+        sound.playSound(fabgl::SineWaveformGenerator(),330,660,55);
         vTaskDelay(pdMS_TO_TICKS(65));
+        sound.playSound(fabgl::SineWaveformGenerator(),494,595,44);
+        vTaskDelay(pdMS_TO_TICKS(65));
+        sound.playSound(fabgl::SineWaveformGenerator(),660,530,36);
+        for(int volume=40;volume>0;volume-=5) {
+            sound.setVolume(volume);
+            vTaskDelay(pdMS_TO_TICKS(65));
+        }
+        sound.play(false);
+        sound.clear();
     }
-    sound.play(false);
-    sound.clear();
-    ESP_LOGI("vega-audio","Startup chime sequence completed");
+    ESP_LOGI("vega-audio","Startup chime sequence completed; internal heap before=%zu after=%zu",
+             before,heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 }

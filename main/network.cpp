@@ -14,7 +14,7 @@
 namespace {
 esp_netif_t* sta=nullptr;
 bool initialized=false,started=false;
-wifi_ap_record_t records[16]{};
+
 void report(VegaOutput out,const char* what,esp_err_t e) {
     char b[128];snprintf(b,sizeof b,"%s: %s\r\n",what,esp_err_to_name(e));out(b);
 }
@@ -29,7 +29,10 @@ void wipe(void* v,size_t n) {volatile unsigned char* p=static_cast<volatile unsi
 bool hexkey(const char* s) {for(;*s;++s)if(!((*s>='0'&&*s<='9')||(*s>='a'&&*s<='f')||(*s>='A'&&*s<='F')))return false;return true;}
 bool on(VegaOutput out) {
     if(started)return true;
-    if(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)<64000){out("Low heap; Wi-Fi not started.\r\n");return false;}
+    if(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)<64000){
+        out("Low heap; Wi-Fi not started (64000 internal bytes required).\r\n");
+        memory(out);return false;
+    }
     auto e=nvs_flash_init();if(e!=ESP_OK){report(out,"NVS (not erased)",e);return false;}
     e=esp_netif_init();if(e!=ESP_OK&&e!=ESP_ERR_INVALID_STATE){report(out,"netif",e);return false;}
     e=esp_event_loop_create_default();if(e!=ESP_OK&&e!=ESP_ERR_INVALID_STATE){report(out,"events",e);return false;}
@@ -77,13 +80,17 @@ void wifi_scan(VegaOutput out) {
     e=esp_wifi_scan_get_ap_num(&total);if(e!=ESP_OK){esp_wifi_clear_ap_list();report(out,"Scan count",e);return;}
     uint16_t n=total<16?total:16;
     if(n){
+        auto* records=static_cast<wifi_ap_record_t*>(heap_caps_calloc(n,sizeof(wifi_ap_record_t),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+        if(!records)records=static_cast<wifi_ap_record_t*>(heap_caps_calloc(n,sizeof(wifi_ap_record_t),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
+        if(!records){esp_wifi_clear_ap_list();out("Scan record allocation failed.\r\n");return;}
         e=esp_wifi_scan_get_ap_records(&n,records);
-        if(e!=ESP_OK){report(out,"Scan records",e);esp_wifi_clear_ap_list();return;}
+        if(e!=ESP_OK){heap_caps_free(records);report(out,"Scan records",e);esp_wifi_clear_ap_list();return;}
         for(unsigned i=0;i<n;++i){
             char ssid[33],b[128];ssid_text(ssid,records[i].ssid);
             const char* sec=records[i].authmode==WIFI_AUTH_OPEN?"OPEN":records[i].authmode==WIFI_AUTH_WEP?"WEP":records[i].authmode==WIFI_AUTH_WPA2_PSK?"WPA2":"OTHER";
             snprintf(b,sizeof b,"%2u %-32s %4d dBm %s\r\n",i+1,ssid,int(records[i].rssi),sec);out(b);
         }
+        heap_caps_free(records);
     }else esp_wifi_clear_ap_list();
     char b[80];snprintf(b,sizeof b,"%u found; up to 16 shown.\r\n",unsigned(total));out(b);
 }
