@@ -28,7 +28,7 @@ Vega/OS is a standalone personal computer first, and an intelligent peripheral s
 | Burrows desktop | Planned | Launcher, windows, menus, focus and clipping |
 | SDK | Planned | Portable application interface and host tests |
 
-New APPS suite is source-implemented, host-tested for its portable core, and pending firmware build and physical hardware qualification. No existing SD file is intentionally overwritten by Notes. A failed write can leave a partial new file; inspect it before retrying. Paint currently has no persistence. File previews are limited to 2 KiB text and 256 bytes hex. Filenames are limited to FAT 8.3 names in /VEGA/DATA. Notes is append-oriented with backspace on the current line, not a full editor.
+New APPS suite is source-implemented, host-tested for its portable core, and firmware-built successfully in GitHub Actions (run 48237302439); physical hardware qualification is pending. No existing SD file is intentionally overwritten by Notes. A failed write can leave a partial new file; inspect it before retrying. Paint currently has no persistence. File previews are limited to 2 KiB text and 256 bytes hex. Filenames are limited to FAT 8.3 names in /VEGA/DATA. Notes is append-oriented with backspace on the current line, not a full editor.
 
 ## Resource and lifecycle design
 
