@@ -9,3 +9,4 @@
 *.map
 .env
 .DS_Store
+/.venv/

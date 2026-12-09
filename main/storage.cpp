@@ -7,9 +7,7 @@
 #include "esp_log.h"
 #include <cstdio>
 
-bool read_boot_banner(char* output, std::size_t capacity) {
-    if(!output || capacity<2) return false;
-    output[0]='\0';
+bool mount_system_card() {
     sdmmc_host_t host=SDSPI_HOST_DEFAULT();
     host.max_freq_khz=10000;
     spi_bus_config_t bus{};
@@ -34,6 +32,12 @@ bool read_boot_banner(char* output, std::size_t capacity) {
         spi_bus_free(slot.host_id);
         return false;
     }
+    return true;
+}
+
+bool read_boot_banner(char* output, std::size_t capacity) {
+    if(!output || capacity<2) return false;
+    output[0]='\0';
     bool ok=false;
     FILE* f=std::fopen("/sd/VEGA/SYSTEM/BOOT.TXT","r");
     if(f) {
@@ -45,8 +49,6 @@ bool read_boot_banner(char* output, std::size_t capacity) {
         }
         ok=ok&&output[0]!='\0';
     }
-    esp_vfs_fat_sdcard_unmount("/sd",card);
-    spi_bus_free(slot.host_id);
     ESP_LOGI("vega-sd","Boot banner: %s",ok?"read successfully":"not found");
     return ok;
 }
