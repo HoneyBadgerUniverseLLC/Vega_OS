@@ -4,6 +4,7 @@
 #include "network.hpp"
 #include "psram_lab.hpp"
 #include "native_apps.hpp"
+#include "unix_shell.hpp"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
 #include "esp_chip_info.h"
@@ -18,10 +19,14 @@ static fabgl::VGA16Controller display;
 static fabgl::Terminal term;
 static fabgl::PS2Controller ps2;
 static bool sd_ok=false;
+static vega::UnixShell unix_shell("/sd/VEGA");
 void show_splash(fabgl::VGA16Controller&, bool);
 void play_startup_chime();
 void run_tesseragrid(fabgl::VGA16Controller&,fabgl::Terminal&);
 static void out(const char* s) { term.write(s); }
+static void shell_out(void*,const char* s){out(s);}
+static void shell_yield(void*){vTaskDelay(1);}
+static void prompt(){out("vega:");out(unix_shell.cwd());out("$ ");}
 static void print_info() {
     char buf[160];
     snprintf(buf,sizeof(buf),"Free internal RAM: %zu bytes\r\nFree DMA RAM: %zu bytes\r\nFree PSRAM: %zu bytes\r\n",
@@ -76,9 +81,10 @@ static void connect_prompt(bool legacy) {
 }
 
 static void execute(char* line) {
+    if(unix_shell.run(line,sd_ok,shell_out,nullptr,shell_yield))return;
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
     if(run_native_app(line,sd_ok,display,term)) return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  CHIME\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  CHIME\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | OFF\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) connect_prompt(false);
@@ -132,8 +138,9 @@ extern "C" void app_main() {
     out("\r\n");
     print_info();
     psram_report(out);
-    out("Type HELP for commands.\r\n\r\nVega> ");
-    char line[81]{};
+    out("Type HELP or man for commands.\r\n\r\n");
+    prompt();
+    char line[192]{};
     unsigned n=0;
     bool overflow=false;
     while(true) {
@@ -144,7 +151,7 @@ extern "C" void app_main() {
                 if(overflow) out("Command too long.\r\n");
                 else { line[n]=0; execute(line); }
                 n=0; overflow=false;
-                out("Vega> ");
+                prompt();
             } else if(c==8||c==127) {
                 if(n&&!overflow) { --n; out("\b\x1b[K"); }
             } else if(c>=32&&c<=126) {

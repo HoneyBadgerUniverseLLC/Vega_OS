@@ -26,3 +26,7 @@ ESP-IDF detected 8 MiB external PSRAM at 40 MHz, mapped 4 MiB into the heap, and
 ## TesseraGrid first light — 2026-12-08
 
 Native firmware-resident TesseraGrid running on the physical VGA32 after PSRAM qualification. The photograph shows generation 88, population 297, Life, RUNNING, WRAP and speed 4. VGA graphics and simulation execution confirmed. Individual controls, return to shell and sustained stability remain to be tested. [Photograph](images/tesseragrid-first-light.webp).
+
+## Native shell development — 2026-12-09
+
+Host tests passed for path navigation, text commands, copy/move/remove, no-overwrite behavior and protected system paths. Firmware build and on-device testing pending.

@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "unix_shell.hpp"
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <cerrno>
+#include <dirent.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+namespace vega {
+namespace {
+constexpr size_t PATH=96, INPUT=192, LIMIT=65536;
+const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq"};
+bool eq(const char*a,const char*b){while(*a&&*b&&tolower((unsigned char)*a)==tolower((unsigned char)*b)){++a;++b;}return !*a&&!*b;}
+bool known(const char*s){for(auto n:names)if(eq(s,n))return true;return false;}
+int split(const char*s,char*b,char**a){
+    int n=0;size_t i=0;char q=0;bool active=false;
+    for(;*s;++s){char c=*s;
+        if(!q&&(c==' '||c=='\t')){if(active){b[i++]=0;active=false;}continue;}
+        if(!active){if(n==12)return -1;a[n++]=b+i;active=true;}
+        if(c=='\\'&&q!='\''){if(!s[1])return -1;c=*++s;}
+        else if(c=='\''||c=='"'){if(!q){q=c;continue;}if(q==c){q=0;continue;}}
+        else if(!q&&strchr("|<>;&",c))return -1;
+        if(i+2>=INPUT)return -1;
+        b[i++]=c;
+    }
+    if(q)return -1;
+    if(active)b[i]=0;
+    return n;
+}
+bool norm(const char*cwd,const char*s,char*out){
+    char b[INPUT];int n=*s=='/'?snprintf(b,sizeof b,"%s",s):snprintf(b,sizeof b,"%s/%s",cwd,s);
+    if(n<0||size_t(n)>=sizeof b)return false;
+    size_t len=1;out[0]='/';out[1]=0;char*save=nullptr;
+    for(char*p=strtok_r(b,"/",&save);p;p=strtok_r(nullptr,"/",&save)){
+        if(!strcmp(p,"."))continue;
+        if(!strcmp(p,"..")){while(len>1&&out[len-1]!='/')--len;if(len>1)--len;out[len]=0;continue;}
+        size_t m=strlen(p);
+        for(size_t j=0;j<m;++j)if((unsigned char)p[j]<32||(unsigned char)p[j]>126||strchr("\\:*?\"<>|",p[j]))return false;
+        if(p[m-1]==' '||p[m-1]=='.'||len+(len>1)+m>=PATH)return false;
+        if(len>1)out[len++]='/';
+        memcpy(out+len,p,m+1);len+=m;
+    }return true;
+}
+bool writable(const char*p){return strlen(p)>6&&p[0]=='/'&&toupper((unsigned char)p[1])=='D'&&toupper((unsigned char)p[2])=='A'&&toupper((unsigned char)p[3])=='T'&&toupper((unsigned char)p[4])=='A'&&p[5]=='/';}
+bool regular(const char*p,struct stat&st){return stat(p,&st)==0&&S_ISREG(st.st_mode);}
+struct Out {ShellOut f;void*c;ShellYield y;
+    void put(const char*s){f(c,s);}
+    void safe(const char*s){char b[2]={};for(;*s;++s){unsigned char ch=*s;b[0]=char(ch>=32&&ch<=126?ch:'.');put(b);}}
+    void line(const char*s){safe(s);put("\r\n");}
+    void num(unsigned long long n){char b[32];snprintf(b,sizeof b,"%llu",n);put(b);}
+    void tick(){if(y)y(c);}
+};
+bool countarg(const char*s,unsigned&n){n=0;if(!*s)return false;for(;*s;++s){if(*s<'0'||*s>'9'||n>100)return false;n=n*10+unsigned(*s-'0');}return n>0&&n<=100;}
+}
+bool UnixShell::run(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield yield){
+    Out o{f,ctx,yield};while(*line==' ')++line;
+    char first[32]={};size_t k=0;while(line[k]&&line[k]!=' '&&line[k]!='\t'&&k<31){first[k]=line[k];++k;}
+    if(!known(first))return false;
+    auto msg=[&](const char*s){o.line(s);return true;};
+    if(strlen(line)>=INPUT)return msg("shell: command too long");
+    char b[INPUT];char*a[12];int n=split(line,b,a);
+    if(n<1)return msg("shell: invalid arguments or unsupported operator");
+    auto is=[&](const char*s){return eq(a[0],s);};
+    auto path=[&](const char*s,char*v,char*p){if(!norm(cwd_,s,v))return false;int z=snprintf(p,192,"%s%s",root_,v);return z>0&&z<192;};
+    if(is("pwd"))return msg(cwd_);
+    if(is("clear")){o.put("\x1b[2J\x1b[H");return true;}
+    if(is("echo")){for(int i=1;i<n;++i){if(i>1)o.put(" ");o.safe(a[i]);}o.put("\r\n");return true;}
+    if(is("uname"))return msg(n>1?"Vega/OS 0.1.0-dev ESP32 Xtensa LX6":"Vega/OS");
+    if(is("hostname")||is("whoami"))return msg("vega");
+    if(is("env")){o.put("HOME=/DATA\r\nSHELL=vega\r\nPWD=");return msg(cwd_);}
+    if(is("date")){time_t now=time(nullptr);if(now<1577836800)return msg("date: clock not set");struct tm t{};gmtime_r(&now,&t);char s[48];strftime(s,sizeof s,"%Y-%m-%d %H:%M:%S UTC",&t);return msg(s);}
+    if(is("which"))return msg(n==2&&known(a[1])?"Vega shell builtin":"which: not found");
+    if(is("man")){o.put("Native Vega utilities (not GNU):\r\n");for(auto s:names){o.put(s);o.put(" ");}o.put("\r\nPaths: /DATA writable; /SYSTEM and /BASIC read-only.\r\nls [-l] [path]; head/tail [-n N] file; grep text file\r\ncp/mv src dst (no overwrite); rm -f file (no recursion).\r\n");return true;}
+    if(is("basename")||is("dirname")){if(n!=2)return msg("usage: basename/dirname path");char v[PATH];if(!norm(cwd_,a[1],v))return msg("invalid path");char*s=strrchr(v,'/');if(is("basename"))return msg(s[1]?s+1:"/");if(s==v)s[1]=0;else *s=0;return msg(v);}
+    if(!mounted)return msg("SD unavailable");
+    char v[PATH],p[192];struct stat st{};
+    if(is("cd")){if(n>2||!path(n==2?a[1]:"/DATA",v,p)||stat(p,&st)||!S_ISDIR(st.st_mode))return msg("cd: directory unavailable");strcpy(cwd_,v);return true;}
+    if(is("ls")||is("du")){
+        bool detail=is("du")||(n>1&&!strcmp(a[1],"-l"));int arg=n>1&&!strcmp(a[1],"-l")?2:1;
+        if(n>arg+1||!path(n>arg?a[arg]:".",v,p))return msg("invalid path");
+        DIR*d=opendir(p);if(!d)return msg("directory unavailable");unsigned count=0;unsigned long long total=0;
+        while(auto*e=readdir(d)){if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;
+            char child[320];int z=snprintf(child,sizeof child,"%s/%s",p,e->d_name);if(z<0||size_t(z)>=sizeof child)continue;
+            struct stat t{};bool ok=stat(child,&t)==0;if(ok&&S_ISREG(t.st_mode))total+=t.st_size;
+            if(!is("du")){if(detail){o.put(ok&&S_ISDIR(t.st_mode)?"d ":"- ");o.num(ok?t.st_size:0);o.put(" ");}o.safe(e->d_name);if(ok&&S_ISDIR(t.st_mode))o.put("/");o.put("\r\n");}
+            o.tick();if(++count==128){o.line("listing limit reached");break;}
+        }closedir(d);if(is("du")){o.num(total);o.line(" bytes (direct files only)");}return true;
+    }
+    if(is("cp")||is("mv")){
+        char v2[PATH],p2[192];if(n!=3||!path(a[1],v,p)||!path(a[2],v2,p2)||!writable(v2)||!regular(p,st))return msg("usage: cp/mv source /DATA/destination");
+        if(stat(p2,&st)==0||errno!=ENOENT)return msg("destination exists or unavailable");
+        if(is("mv")){if(!writable(v))return msg("source is read-only");return rename(p,p2)==0?true:msg("mv failed");}
+        FILE*in=fopen(p,"rb");if(!in)return msg("cp: open failed");int fd=open(p2,O_WRONLY|O_CREAT|O_EXCL,0666);if(fd<0){fclose(in);return msg("cp: create failed");}
+        char chunk[512];bool ok=true;size_t r;
+        while((r=fread(chunk,1,sizeof chunk,in))){size_t i=0;while(i<r){ssize_t w=write(fd,chunk+i,r-i);if(w<=0){ok=false;break;}i+=size_t(w);}if(!ok)break;o.tick();}
+        if(ferror(in))ok=false;
+        fclose(in);if(close(fd))ok=false;if(!ok){unlink(p2);return msg("cp: write failed");}return true;
+    }
+    if(is("touch")||is("mkdir")||is("rmdir")||is("rm")){
+        int arg=is("rm")?2:1;
+        if(n!=arg+1||(is("rm")&&strcmp(a[1],"-f"))||!path(a[arg],v,p)||!writable(v))return msg("write requires /DATA path; rm -f file");
+        if(is("mkdir"))return mkdir(p,0777)==0?true:msg("mkdir failed");
+        if(is("rmdir"))return rmdir(p)==0?true:msg("rmdir failed (must be empty)");
+        if(is("rm"))return regular(p,st)&&unlink(p)==0?true:msg("rm: regular file required");
+        if(stat(p,&st)==0)return S_ISREG(st.st_mode)?true:msg("touch: not a file");
+        int fd=open(p,O_WRONLY|O_CREAT|O_EXCL,0666);if(fd<0)return msg("touch failed");return close(fd)==0?true:msg("touch close failed");
+    }
+    unsigned lines=10;int arg=1;const char*pattern=nullptr;
+    if((is("head")||is("tail"))&&n>1&&!strcmp(a[1],"-n")){if(n<4||!countarg(a[2],lines))return msg("line count must be 1-100");arg=3;}
+    if(is("grep")){if(n!=3)return msg("grep text file");pattern=a[1];arg=2;}
+    if(n!=arg+1||!path(a[arg],v,p)||!regular(p,st))return msg("regular file required");
+    if(is("stat")){o.safe(v);o.put(": ");o.num(st.st_size);o.line(" bytes, regular file");return true;}
+    FILE*in=fopen(p,"rb");if(!in)return msg("open failed");
+    if(st.st_size>static_cast<off_t>(LIMIT)){fclose(in);return msg("utility input limit: 64 KiB");}
+    unsigned long bytes=0,words=0,nl=0,printed=0;bool word=false;
+    if(is("wc")){int c;while((c=fgetc(in))!=EOF){++bytes;if(c=='\n')++nl;if(isspace((unsigned char)c))word=false;else if(!word){++words;word=true;}if(!(bytes%512))o.tick();}o.num(nl);o.put(" ");o.num(words);o.put(" ");o.num(bytes);o.put(" ");o.line(v);}
+    else {
+        if(is("tail")){int c,last='\n';while((c=fgetc(in))!=EOF){last=c;if(c=='\n')++nl;if(!(++bytes%512))o.tick();}if(last!='\n')++nl;rewind(in);}
+        char row[256],prev[256]={};bool have=false;unsigned index=0;
+        while(fgets(row,sizeof row,in)){
+            size_t len=strlen(row);bool complete=len&&row[len-1]=='\n';if(complete)row[--len]=0;if(len&&row[len-1]=='\r')row[--len]=0;
+            if(!complete&&!feof(in)){o.line("line exceeds 255 bytes; stopped");break;}
+            if(is("head")&&index>=lines)break;
+            bool show=(!is("tail")||index+lines>=nl)&&(!pattern||strstr(row,pattern))&&(!is("uniq")||!have||strcmp(row,prev));
+            ++index;
+            if(is("uniq")){strcpy(prev,row);have=true;}
+            if(show){if(printed+len+2>8192){o.line("output limit reached");break;}o.line(row);printed+=len+2;}
+            o.tick();
+        }
+    }
+    bool error=ferror(in);fclose(in);if(error)o.line("read error");return true;
+}
+}

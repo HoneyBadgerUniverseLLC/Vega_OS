@@ -42,3 +42,7 @@ Track internal/DMA heap, largest free blocks, flash size, frame rate and stabili
 Build in small steps; do not trade the working VGA console for unqualified
 features. Native code loading, general multitasking, and full web/email
 clients are research items, not release promises.
+
+## Burrows desktop
+
+Burrows is the name of the planned Vega/OS graphical desktop, shared in spirit with Mellivora/OS. The native Unix-like shell remains available independently. First milestones: PS/2 mouse qualification, pointer, launcher, then window and application lifecycle management.
