@@ -50,3 +50,15 @@ Burrows is the name of the planned Vega/OS graphical desktop, shared in spirit w
 ## Remote console
 
 The Mac remote console uses persistent TLS pairing and shares the physical foreground application lifecycle, with authenticated requests and application state previews. USB pairing and reboot reconnection have passed hardware tests. See [remote console](remote.md). Single-client recovery and file transfers are next.
+
+## Two-board lab
+
+When a second VGA32 is available, designate the current board VEGA-01
+and the second VEGA-02. Keep one known-good firmware installation while
+qualifying changes on the other. Verify each board's revision, flash,
+PSRAM, MAC address and USB port independently; do not assume identical
+hardware or copy its NVS credentials. Use separate Keychain pairing
+entries and explicit host/USB-port overrides. Test reconnect, interrupted
+transfers, simultaneous independent sessions and application behavior
+before exploring authenticated Vega-to-Vega file exchange and HB Link.
+The second board has not yet been located or qualified.
