@@ -2,6 +2,9 @@
 #include "remote.hpp"
 #include "remote_tls.hpp"
 #include "nvs.h"
+#include "driver/uart.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "memory.hpp"
 #include "esp_random.h"
 #include "esp_timer.h"
@@ -128,6 +131,54 @@ bool start_listener(VegaOutput out){
     bound_ip=ip;mask=netmask;last_address_check=0;
     out("Remote TLS service on, TCP 4627.\r\n");return true;
 }
+// This receiver exists only while a physical-console REMOTE USB command
+// is in progress. UART input is never passed to the shell or echoed.
+bool usb_pair(VegaOutput out){
+    Pairing next{};uint32_t ip=0,netmask=0;
+    if(!wifi_remote_address(ip,netmask,next.ssid)){
+        out("Connect to trusted Wi-Fi first.\r\n");return false;
+    }
+    constexpr uart_port_t port=UART_NUM_0;
+    const bool install=!uart_is_driver_installed(port);
+    if(install&&uart_driver_install(port,256,0,0,nullptr,0)!=ESP_OK){
+        out("USB pairing receiver unavailable.\r\n");return false;
+    }
+    uart_flush_input(port);
+    char line[72]{};size_t used=0;bool overflow=false,valid=false;
+    const auto deadline=esp_timer_get_time()+60000000;
+    int64_t announcement=0;
+    out("USB pairing armed for 60 seconds.\r\n");
+    while(esp_timer_get_time()<deadline&&!valid){
+        auto now=esp_timer_get_time();
+        if(now-announcement>=1000000){
+            announcement=now;printf("VEGA-USB-READY-1\n");fflush(stdout);
+        }
+        unsigned char c=0;
+        if(uart_read_bytes(port,&c,1,pdMS_TO_TICKS(50))!=1)continue;
+        if(c=='\r')continue;
+        if(c=='\n'){
+            line[used]=0;
+            if(!overflow&&used==68&&!memcmp(line,"VP1 ",4)&&unhex(next.credential,line+4,32))valid=true;
+            wipe(line,sizeof line);used=0;overflow=false;
+        }else if(used+1<sizeof line&&!overflow)line[used++]=char(c);
+        else overflow=true;
+    }
+    wipe(line,sizeof line);
+    uart_flush_input(port);
+    if(install)uart_driver_delete(port);
+    bool saved=false;
+    if(valid){
+        next.version=1;next.enabled=1;
+        if(save_pairing(next)){
+            stop();pairing=next;saved=true;
+            start_listener(out);
+        }
+    }
+    wipe(&next,sizeof next);
+    printf(saved?"VEGA-USB-SAVED-1\n":"VEGA-USB-FAILED-1\n");fflush(stdout);
+    out(saved?"USB pairing saved.\r\n":"USB pairing not changed.\r\n");
+    return saved;
+}
 void show_pairing_key(VegaOutput out){
     char text[65];hex(text,pairing.credential,sizeof pairing.credential);
     out("Pairing key (physical console only):\r\n");out(text);out("\r\n");wipe(text,sizeof text);
@@ -142,7 +193,7 @@ bool remote_command(const char* line,VegaOutput out){
     if(strcmp(line,"REMOTE")&&strncmp(line,"REMOTE ",7))return false;
     if(!strcmp(line,"REMOTE")){
         out(listener>=0?"Remote TLS on.\r\n":pairing.version==1?"Remote paired, listener off.\r\n":"Remote unpaired.\r\n");
-        out("REMOTE PAIR | ON | OFF | KEY | FORGET\r\n");return true;
+        out("REMOTE USB | PAIR | ON | OFF | KEY | FORGET\r\n");return true;
     }
     if(!strcmp(line,"REMOTE OFF")){
         stop();
@@ -156,6 +207,7 @@ bool remote_command(const char* line,VegaOutput out){
     if(!strcmp(line,"REMOTE KEY")){
         if(pairing.version==1)show_pairing_key(out);else out("Not paired. Use REMOTE PAIR.\r\n");return true;
     }
+    if(!strcmp(line,"REMOTE USB")){usb_pair(out);return true;}
     if(!strcmp(line,"REMOTE PAIR")){
         Pairing next{};uint32_t ip=0,netmask=0;
         if(!wifi_remote_address(ip,netmask,next.ssid)){out("Pair on a trusted WPA2/WPA3 network.\r\n");return true;}
@@ -170,7 +222,7 @@ bool remote_command(const char* line,VegaOutput out){
         if(!pairing.enabled){pairing.enabled=1;if(!save_pairing(pairing)){pairing.enabled=0;out("Could not save enabled state.\r\n");return true;}}
         start_listener(out);return true;
     }
-    out("REMOTE PAIR | ON | OFF | KEY | FORGET\r\n");return true;
+    out("REMOTE USB | PAIR | ON | OFF | KEY | FORGET\r\n");return true;
 }
 void remote_poll(){
     auto now=esp_timer_get_time();

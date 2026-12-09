@@ -240,11 +240,11 @@ def main():
         if args.keychain:
             result = subprocess.run(
                 ["/usr/bin/security", "find-generic-password", "-a", getpass.getuser(),
-                 "-s", "Vega/OS " + args.host, "-w"],
+                 "-s", ("Vega/OS TLS " if args.tls else "Vega/OS ") + args.host, "-w"],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
             )
             if result.returncode:
-                raise ValueError("No saved Vega key; run vega pair")
+                raise ValueError("No saved Vega key; run vega pair-usb for TLS")
             secret = bytes.fromhex(result.stdout.decode("ascii").strip())
         else:
             secret = bytes.fromhex(getpass.getpass("Vega session key: "))

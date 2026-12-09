@@ -17,3 +17,4 @@ test:
 	.host-build/memory_policy_test
 
 	PYTHONDONTWRITEBYTECODE=1 python3 tests/remote_client_test.py
+	PYTHONDONTWRITEBYTECODE=1 python3 tests/usb_pair_test.py
