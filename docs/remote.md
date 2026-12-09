@@ -31,6 +31,15 @@ keyboard input while the application runs on the physical VGA32 board.
    apps. NOTES supports Ctrl-S and Escape. Ctrl-] disconnects the Mac
    client; a running app remains available to the physical keyboard.
 
+If direct Python sockets on macOS report Errno 65 while netcat connects,
+and Local Network access is enabled, try the macOS netcat transport:
+
+    python3 tools/vega_remote.py --transport nc 192.168.1.184
+
+This uses the same session key and request authentication. It does not
+change system settings. The exact cause of the Python socket error
+observed on the development Mac remains unconfirmed.
+
 Type exit at the Mac shell to disconnect. Type REMOTE OFF at Vega to
 revoke the session key and close the service. Reboot or a change of
 station network also disables the service. Wi-Fi setup and remote

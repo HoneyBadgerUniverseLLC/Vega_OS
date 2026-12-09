@@ -5,9 +5,11 @@ import argparse
 import getpass
 import hashlib
 import hmac
+import ipaddress
 import os
 import select
 import socket
+import subprocess
 import sys
 import termios
 import tty
@@ -18,12 +20,51 @@ def packet(key, nonce, seq, payload):
     return hmac.new(key, message, hashlib.sha256).hexdigest().encode() + b" " + payload.encode("ascii") + b"\n"
 
 
+class NetcatTransport:
+    """Use macOS netcat for the TCP stream; authentication stays in Console."""
+    def __init__(self, host):
+        address = str(ipaddress.IPv4Address(host))
+        self.process = subprocess.Popen(
+            ["/usr/bin/nc", "-G", "5", address, "4627"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0,
+        )
+
+    def fileno(self):
+        return self.process.stdout.fileno()
+
+    def recv(self, size):
+        return os.read(self.fileno(), size)
+
+    def sendall(self, data):
+        while data:
+            count = os.write(self.process.stdin.fileno(), data)
+            if count <= 0:
+                raise OSError("netcat write failed")
+            data = data[count:]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.process.stdin.close()
+        if self.process.poll() is None:
+            self.process.terminate()
+        try:
+            self.process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+        self.process.stdout.close()
+
+
 class Console:
     def __init__(self, sock, key):
         self.sock, self.key = sock, key
         self.buffer = bytearray()
         self.seq = 0
         while b"\n" not in self.buffer:
+            if not select.select([self.sock], [], [], 10)[0]:
+                raise TimeoutError("Vega greeting timed out")
             self.receive()
         greeting = self.pop()
         if not greeting.startswith(b"VEGA1 ") or len(greeting) != 38:
@@ -127,14 +168,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", help="Vega IPv4 address")
     parser.add_argument("command", nargs="*", help="one command; omit for interactive console")
+    parser.add_argument("--transport", choices=("socket", "nc"), default="socket", help="nc uses macOS netcat for the TCP connection")
     args = parser.parse_args()
     try:
         secret = bytes.fromhex(getpass.getpass("Vega session key: "))
         if len(secret) != 32:
             raise ValueError("expected a 64-digit hexadecimal session key")
-        with socket.create_connection((args.host, 4627), timeout=10) as sock:
+        transport = NetcatTransport(args.host) if args.transport == "nc" else socket.create_connection((args.host, 4627), timeout=10)
+        with transport as sock:
             console = Console(sock, secret)
-            sock.settimeout(None)
+            if isinstance(sock, socket.socket):
+                sock.settimeout(None)
+            console.send("PING")
+            while b"\n" not in console.buffer:
+                if not select.select([sock], [], [], 10)[0]:
+                    raise TimeoutError("Vega authentication timed out")
+                console.receive()
+            if console.pop() != b"PONG":
+                raise ValueError("Vega authentication failed")
+            print("Vega authenticated.")
             if args.command:
                 return 0 if console.run(" ".join(args.command)) else 1
             print("Vega remote console. Type exit to disconnect; Ctrl-] exits a running session.")
