@@ -16,3 +16,7 @@ The initial firmware uses FabGL2 2.0.0. Run `make test` for host-only protocol t
 [Roadmap](docs/roadmap.md) | [Protocol](docs/protocol.md) | [Development instructions](AGENTS.md)
 
 Honey Badger Universe LLC. GPL-3.0-only.
+
+## System data card
+
+Use a FAT32 card. Run `python3 tools/prepare_sd.py /Volumes/Vega_OS` to stage the initial data files (no overwrites). The firmware reads the first line of `VEGA/SYSTEM/BOOT.TXT` and displays it on VGA, or falls back to an internal message. The firmware itself boots from onboard flash.

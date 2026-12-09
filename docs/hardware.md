@@ -16,3 +16,5 @@ References:
 5. Connect VGA and PS/2 peripherals while powered off; test one subsystem at a time.
 
 The exposed serial pins can overlap SD pins (GPIO2/12/13/14). Verify the schematic and actual board; no wiring assumptions. External GPIO logic must be 3.3 V with common ground; don't tie powered supply rails together. For a first Pico connection, consider Wi-Fi on a trusted test network if UART conflicts with SD.
+
+V1.4 SD SPI candidate: MOSI 12, MISO 2, SCK 14, CS 13. This matches FabGL2 PICO-D4 defaults and the V1.4 board description at https://solar-os.eu/docs/manual/boards.html. Still requires physical verification. Mount never formats on failure.
