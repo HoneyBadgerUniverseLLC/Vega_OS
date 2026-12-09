@@ -74,3 +74,7 @@ Added an opt-in WPA2/WPA3 LAN service, per-request challenge/HMAC authentication
   persistence are experimental and not yet tested on hardware.
 - Unfinished binary transfer edits preserved separately in a local
   patch; not part of the TLS firmware change.
+
+### USB pairing and reboot persistence (2026-12-09)
+
+Firmware 329763b, CI run 48415687354, flashed successfully to the TTGO VGA32 V1.4. Boot, PSRAM, SD, VGA, audio and Wi-Fi checks passed. Physical REMOTE USB authorization and Mac-generated pairing completed without manual key transcription. macOS Keychain required initial authorization. TLS SYS command succeeded. A subsequent USB-triggered reboot restored Wi-Fi and the TLS listener automatically; SYS succeeded using the saved pairing without further user interaction. Connected internal heap: 18,824 bytes free; mapped PSRAM: 4,119,144 bytes free. No partition or NVS erase performed. Board pairing remains unencrypted at rest; USB provisioning requires a trusted physical cable.
