@@ -15,3 +15,5 @@ References:
 - https://github.com/LilyGO/FabGL/blob/master/Schematic/vga32_v1.4.pdf
 - https://github.com/nilseuropa/solar_os/blob/main/sdkconfig.defaults.ttgo_vga32_v14
 - https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/external-ram.html
+
+ESP-IDF 6.1 build compatibility: enabling the rev1 PSRAM cache workaround exposes deprecated volatile increment/decrement expressions in the SDK spinlock header under C++26. The project makes that C++ warning nonfatal only while the workaround is enabled; all other warnings retain their normal treatment. No locking behavior or SDK code is changed.
