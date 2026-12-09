@@ -18,3 +18,7 @@
 - Physical monitor photographs confirm the Vega/OS 0.1.0-dev banner, VGA terminal, SD mount and command prompt. Keyboard commands HELP, DIR, VER, MEM and HELLO successfully exercised.
 - First boot memory: 142,616 bytes free internal, 77,976 bytes free DMA (subset of internal), zero reported free PSRAM.
 - Mouse, audio, Wi-Fi, Bluetooth and coprocessor functionality remain unqualified in Vega/OS.
+
+## External RAM first light — 2026-12-08
+
+ESP-IDF detected 8 MiB external PSRAM at 40 MHz, mapped 4 MiB into the heap, and passed its startup memory test. SD boot banner read successfully. Firmware `6bed198`; see [PSRAM qualification](psram.md). Interactive stress test pending.
