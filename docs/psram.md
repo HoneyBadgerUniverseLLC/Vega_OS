@@ -32,7 +32,7 @@ esp_psram: Adding pool of 4096K of PSRAM memory to heap allocator
 vega-sd: Boot banner: read successfully
 ```
 
-8 MiB physical external RAM confirmed; 4 MiB mapped into heap. Startup memory test passed. The remaining 4 MiB is not directly available and bank switching is untested. VGA output and keyboard input were confirmed by the interactive test below. TesseraGrid and Wi-Fi qualification on this build remain pending.
+8 MiB physical external RAM confirmed; 4 MiB mapped into heap. Startup memory test passed. The remaining 4 MiB is not directly available and bank switching is untested. VGA output and keyboard input were confirmed by the interactive test below. Native TesseraGrid graphics and simulation were subsequently observed (see [lab notes](lab-notes.md)). Wi-Fi and extended stability testing remain pending.
 
 ### Interactive memory test
 

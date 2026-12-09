@@ -36,7 +36,11 @@ Mouse input, audio, networking, graphical desktop and coprocessor mode are futur
 
 ## TesseraGrid
 
-The native VGA port compiles successfully. Type `TESSERA` at the shell in firmware containing the application. See [the application notes](apps/tesseragrid/README.md). Hardware qualification pending.
+![TesseraGrid running natively on Vega/OS, with the Life simulation at generation 88](docs/images/tesseragrid-first-light.webp)
+
+*TesseraGrid: the traditional Honey Badger OS rite of passage.*
+
+The native VGA port runs on the physical VGA32 board. The photograph shows Conway's Life at generation 88, population 297, with wrapping enabled. Type `TESSERA` at the shell. See [the application notes](apps/tesseragrid/README.md). Individual controls and extended stability remain to be tested.
 
 ## External RAM diagnostic
 
