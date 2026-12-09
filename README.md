@@ -33,6 +33,10 @@ Mouse input, audio, networking, graphical desktop and coprocessor mode are futur
 
 The native VGA port compiles successfully. Type `TESSERA` at the shell in firmware containing the application. See [the application notes](apps/tesseragrid/README.md). Hardware qualification pending.
 
+## External RAM diagnostic
+
+PSRAM initialization and the `PSRAM` / `PSRAM TEST` commands are experimental. See [memory qualification](docs/psram.md). Actual external capacity is not yet confirmed.
+
 ## Networking and system control
 
 The next experimental build adds `SYS`, `WIFI SCAN`, `WIFI CONNECT`, `WIFI LEGACY`, `WIFI STATUS`, `WIFI OFF` and `IP`. The radio stays off at boot. No credential persistence or remote services. See [network lab notes](docs/network.md) before testing.

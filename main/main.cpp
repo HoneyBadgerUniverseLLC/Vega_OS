@@ -2,6 +2,7 @@
 #include "fabgl.h"
 #include "storage.hpp"
 #include "network.hpp"
+#include "psram_lab.hpp"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
 #include "esp_chip_info.h"
@@ -73,7 +74,7 @@ static void connect_prompt(bool legacy) {
 
 static void execute(char* line) {
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | OFF\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) connect_prompt(false);
@@ -82,6 +83,8 @@ static void execute(char* line) {
     else if(!strcmp(line,"WIFI STATUS")||!strcmp(line,"IP")) wifi_status(out);
     else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio, mouse, Bluetooth: not enabled in this build.\r\n");}
     else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-dev | ESP32 | Honey Badger Universe\r\n");
+    else if(!strcmp(line,"PSRAM")) psram_report(out);
+    else if(!strcmp(line,"PSRAM TEST")) psram_test(out);
     else if(!strcmp(line,"MEM")) print_info();
     else if(!strcmp(line,"DIR")) list_files();
     else if(!strcmp(line,"BOOT")) show_file("/sd/VEGA/SYSTEM/BOOT.TXT");
@@ -109,6 +112,7 @@ extern "C" void app_main() {
     out(banner_ok?banner:"Internal boot");
     out("\r\n");
     print_info();
+    psram_report(out);
     out("Type HELP for commands.\r\n\r\nVega> ");
     char line[81]{};
     unsigned n=0;
