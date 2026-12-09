@@ -19,6 +19,8 @@ static fabgl::VGA16Controller display;
 static fabgl::Terminal term;
 static fabgl::PS2Controller ps2;
 static bool sd_ok=false;
+// Give the VGA monitor time to synchronize and the user time to see the logo.
+static constexpr unsigned splash_hold_ms=5000;
 static vega::UnixShell unix_shell("/sd/VEGA");
 void show_splash(fabgl::VGA16Controller&, bool);
 void play_startup_chime();
@@ -99,7 +101,7 @@ static void execute(char* line) {
         vTaskDelay(pdMS_TO_TICKS(100));
         show_splash(display,sd_ok);
         play_startup_chime();
-        vTaskDelay(pdMS_TO_TICKS(750));
+        vTaskDelay(pdMS_TO_TICKS(splash_hold_ms));
         out("\x1b[40;92m\x1b[2J\x1b[H");
         term.enableCursor(true);
     }
@@ -128,7 +130,7 @@ extern "C" void app_main() {
     display.setResolution(VGA_640x480_60Hz);
     show_splash(display,sd_ok);
     play_startup_chime();
-    vTaskDelay(pdMS_TO_TICKS(750));
+    vTaskDelay(pdMS_TO_TICKS(splash_hold_ms));
     term.begin(&display);
     term.connectLocally();
     term.enableCursor(true);

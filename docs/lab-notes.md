@@ -30,3 +30,7 @@ Native firmware-resident TesseraGrid running on the physical VGA32 after PSRAM q
 ## Native shell development — 2026-12-09
 
 Host tests passed for path navigation, text commands, copy/move/remove, no-overwrite behavior and protected system paths. Firmware build and on-device testing pending.
+
+## Splash timing — 2026-12-09
+
+The user reported the graphical startup screen was visible only briefly on the physical monitor. Increased the post-chime display hold from 750 ms to 5000 ms at boot and in SPLASH. Physical verification pending.
