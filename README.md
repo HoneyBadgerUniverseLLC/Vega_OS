@@ -1,6 +1,8 @@
 # Vega/OS
 
-An experimental operating environment for the LILYGO TTGO VGA32 V1.4 (ESP32), developed on a Mac Studio M5 Max. The idea is to see how far this little board can go, both as a standalone computer and as an intelligent peripheral for other Honey Badger systems.
+Vega/OS is a native operating system for the LILYGO TTGO VGA32 V1.4 (ESP32), developed on a Mac Studio M5 Max. It is intended primarily as a standalone miniature personal computer, with a secondary role as an intelligent peripheral for other Honey Badger systems.
+
+Vega/OS is in early development. The system boots on real hardware and provides an interactive VGA console, PS/2 keyboard input, FAT32 SD card access, external memory management, and a built-in graphical application. It is part of the Honey Badger operating system family.
 
 **Running on real hardware since December 8, 2026.**
 
@@ -27,12 +29,14 @@ Vega/OS 0.1.0-dev boots from onboard flash, displays its startup banner from the
 | FAT32 SD mount and startup file | Passed |
 | Directory listing and file reading | Passed |
 | Version and memory reporting | Passed |
+| 8 MiB PSRAM detection and 3 MiB stress test | Passed |
+| Native TesseraGrid graphics and simulation | Passed |
 
 The initial firmware is approximately 368 KiB. The first boot reported 142,616 bytes of free internal RAM, including 77,976 bytes of DMA-capable RAM. No PSRAM was reported because initialization had not yet been enabled.
 
 Commands exercised on the physical board: `HELP`, `DIR`, `VER`, `MEM` and `HELLO`. The latter displays a sample BASIC source file; the interpreter is not implemented yet.
 
-Mouse input, audio, networking, graphical desktop and coprocessor mode are future development and testing targets.
+Mouse input, audio, graphical desktop and coprocessor mode are future development targets. Wi-Fi support is implemented but awaits hardware qualification.
 
 ## TesseraGrid
 
@@ -40,7 +44,7 @@ Mouse input, audio, networking, graphical desktop and coprocessor mode are futur
 
 *TesseraGrid: the traditional Honey Badger OS rite of passage.*
 
-The native VGA port runs on the physical VGA32 board. The photograph shows Conway's Life at generation 88, population 297, with wrapping enabled. Type `TESSERA` at the shell. See [the application notes](apps/tesseragrid/README.md). Individual controls and extended stability remain to be tested.
+TesseraGrid is compiled directly into the firmware, not installed as a separate application. It is the first firmware-resident TesseraGrid in the Honey Badger OS family: a little Easter egg with an entire cellular universe inside. The native VGA port runs on the physical VGA32 board. The photograph shows Conway's Life at generation 88, population 297, with wrapping enabled. Type `TESSERA` at the shell. See [the application notes](apps/tesseragrid/README.md). Individual controls and extended stability remain to be tested.
 
 ## External RAM diagnostic
 
@@ -48,7 +52,7 @@ The physical board has 8 MiB of PSRAM, of which 4 MiB is directly mapped. `PSRAM
 
 ## Networking and system control
 
-The next experimental build adds `SYS`, `WIFI SCAN`, `WIFI CONNECT`, `WIFI LEGACY`, `WIFI STATUS`, `WIFI OFF` and `IP`. The radio stays off at boot. No credential persistence or remote services. See [network lab notes](docs/network.md) before testing.
+The current firmware includes `SYS`, `WIFI SCAN`, `WIFI CONNECT`, `WIFI LEGACY`, `WIFI STATUS`, `WIFI OFF` and `IP`. The radio stays off at boot. No credential persistence or remote services. On-device Wi-Fi testing is still pending. See [network lab notes](docs/network.md) before testing.
 
 ## Build
 
