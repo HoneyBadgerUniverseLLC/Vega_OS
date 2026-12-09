@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "fabgl.h"
 #include "storage.hpp"
+#include "network.hpp"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
 #include "esp_chip_info.h"
@@ -50,9 +51,36 @@ static void show_file(const char* path) {
     fclose(f);
     out("\r\n");
 }
+static bool prompt_line(const char* label,char* buf,unsigned cap,bool hidden) {
+    out(label);
+    unsigned n=0;bool overflow=false;auto last=xTaskGetTickCount();
+    while(xTaskGetTickCount()-last<pdMS_TO_TICKS(60000)) {
+        if(!term.available()){vTaskDelay(pdMS_TO_TICKS(10));continue;}
+        int c=term.read();last=xTaskGetTickCount();
+        if(c==27){out("\r\nCancelled.\r\n");return false;}
+        if(c==13||c==10){buf[n]=0;out("\r\n");if(overflow)out("Input too long.\r\n");return !overflow;}
+        if(c==8||c==127){if(n&&!overflow){--n;buf[n]=0;if(!hidden)out("\\b\\x1b[K");}continue;}
+        if(c>=32&&c<=126){if(n+1<cap&&!overflow){buf[n++]=char(c);if(!hidden)term.write(char(c));}else overflow=true;}
+    }
+    out("\r\nInput timed out.\r\n");return false;
+}
+static void connect_prompt(bool legacy) {
+    char ssid[33]{},password[65]{};
+    if(legacy)out("Legacy WEP mode: use only an isolated retro network.\r\n");
+    if(prompt_line("SSID: ",ssid,sizeof ssid,false)&&prompt_line("Key (hidden): ",password,sizeof password,true))wifi_connect(out,ssid,password,legacy);
+    volatile char* p=password;for(unsigned i=0;i<sizeof password;++i)p[i]=0;
+}
+
 static void execute(char* line) {
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\n");
+    else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | OFF\r\n");
+    else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
+    else if(!strcmp(line,"WIFI CONNECT")) connect_prompt(false);
+    else if(!strcmp(line,"WIFI LEGACY")) connect_prompt(true);
+    else if(!strcmp(line,"WIFI OFF")) wifi_off(out);
+    else if(!strcmp(line,"WIFI STATUS")||!strcmp(line,"IP")) wifi_status(out);
+    else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio, mouse, Bluetooth: not enabled in this build.\r\n");}
     else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-dev | ESP32 | Honey Badger Universe\r\n");
     else if(!strcmp(line,"MEM")) print_info();
     else if(!strcmp(line,"DIR")) list_files();

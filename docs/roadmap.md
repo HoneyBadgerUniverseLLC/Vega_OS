@@ -1,16 +1,18 @@
-# Exploration roadmap
+# Vega/OS galaxy
 
-| Stage | Goal | Exit criteria |
+Vega is a standalone personal computer first and a coprocessor second. Boot without an SD card, preserve the green terminal, keep essential applications in flash, and use SD for user files. No host computer is required for ordinary operation.
+
+| Milestone | Scope | Qualification |
 |---|---|---|
-| 0 | Toolchain and inventory | Reproducible build, chip/flash/PSRAM inventory, verified backup |
-| 1 | Native boot | VGA splash, serial diagnostics, measured memory |
-| 2 | Peripherals | VGA modes, PS/2, audio, SD and Wi-Fi individually tested |
-| 3 | Standalone | Interactive shell, file manager and graphical desktop experiments |
-| 4 | Coprocessor | Pico exchanges drawing commands and receives input events |
-| 5 | Applications | HB BASIC, TesseraGrid, terminal and retro-emulation experiments |
-| 6 | Integration | HB Link and Time Warp Studio SDK |
-| 7 | Limits | Concurrent subsystem stress, latency, frame rate, recovery |
+| 0.1 | VGA shell, keyboard, SD, TesseraGrid | Shell verified on physical VGA32; TesseraGrid firmware built, physical test pending |
+| 0.2 | Wi-Fi station, system control, memory diagnostics | Scan/connect/status/off; test individually, including isolated legacy WEP |
+| 0.3 | PS/2 mouse, audio, control panel | Measure VGA/DMA heap and safe speaker output; no pin changes without board review |
+| 0.4 | HB BASIC and local files | Firmware interpreter with SD source, bounded memory and graphics/sound bindings |
+| 0.5 | Burrows desktop | Mouse-driven applications, shared display and input ownership |
+| 0.6 | HB Link and SDK | Versioned protocol, authenticated services, Time Warp Studio integration |
+| 0.7 | Bluetooth | Separate feature gate for Classic/BLE; memory and radio coexistence tests |
+| 1.0 | Standalone system | Recovery, regression tests, reproducible builds, documented hardware limits |
 
-Measure free internal/DMA heap and PSRAM at each video mode. Compare text and command-driven graphics versus frame streaming. Benchmark sprites, windows, audio voices, storage throughput, Wi-Fi latency and application memory. Explore interpreted applications before assuming native executable loading or process isolation. Investigate network versus UART transport and SD coexistence.
+Networking is off by default. No public control listeners or passwords in source, logs or SD files. Initial Wi-Fi keys are entered without echo and kept in volatile driver storage only. WEP is explicitly opt-in for isolated legacy networks. Bluetooth, audio and other optional services must be independently enabled and measured. A second board is optional and may serve as a separate regression/research unit.
 
-One board is sufficient. A second board, if available, can serve as a separate experimental or regression unit.
+Track internal/DMA heap, largest free blocks, flash size, frame rate and stability for each milestone. Prefer cooperative application lifecycles and measured capabilities to claims of general multitasking. Keep research prototypes separate from the stable system.

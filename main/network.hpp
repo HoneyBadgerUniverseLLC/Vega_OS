@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+using VegaOutput=void(*)(const char*);
+void wifi_scan(VegaOutput);
+void wifi_status(VegaOutput);
+void wifi_off(VegaOutput);
+void wifi_connect(VegaOutput,const char*,const char*,bool);
