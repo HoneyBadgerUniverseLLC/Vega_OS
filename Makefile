@@ -4,3 +4,6 @@ test:
 	mkdir -p .host-build
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/protocol.cpp tests/protocol_test.cpp -o .host-build/protocol_test
 	.host-build/protocol_test
+	$(CC) -std=c11 -Wall -Wextra -Werror apps/tesseragrid/engine_test.c -o .host-build/tessera_engine_test
+	.host-build/tessera_engine_test
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -c apps/tesseragrid/tessera_app.cpp -o .host-build/tessera_app.o

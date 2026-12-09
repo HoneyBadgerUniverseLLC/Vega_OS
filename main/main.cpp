@@ -15,6 +15,7 @@ static fabgl::VGA16Controller display;
 static fabgl::Terminal term;
 static fabgl::PS2Controller ps2;
 static bool sd_ok=false;
+void run_tesseragrid(fabgl::VGA16Controller&,fabgl::Terminal&);
 static void out(const char* s) { term.write(s); }
 static void print_info() {
     char buf[160];
@@ -51,12 +52,13 @@ static void show_file(const char* path) {
 }
 static void execute(char* line) {
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA\r\n");
     else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-dev | ESP32 | Honey Badger Universe\r\n");
     else if(!strcmp(line,"MEM")) print_info();
     else if(!strcmp(line,"DIR")) list_files();
     else if(!strcmp(line,"BOOT")) show_file("/sd/VEGA/SYSTEM/BOOT.TXT");
     else if(!strcmp(line,"HELLO")) show_file("/sd/VEGA/BASIC/HELLO.BAS");
+    else if(!strcmp(line,"TESSERA")||!strcmp(line,"TESSERAGRID")) run_tesseragrid(display,term);
     else if(!strcmp(line,"CLS")) out("\x1b[2J\x1b[H");
     else if(!strcmp(line,"REBOOT")) esp_restart();
     else if(*line) out("Unknown command. Type HELP.\r\n");

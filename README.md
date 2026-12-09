@@ -25,6 +25,10 @@ Commands exercised on the physical board: `HELP`, `DIR`, `VER`, `MEM` and `HELLO
 
 Mouse input, audio, networking, graphical desktop and coprocessor mode are future development and testing targets.
 
+## TesseraGrid
+
+A native VGA port is in development. Type `TESSERA` at the shell in the next firmware build. See [the application notes](apps/tesseragrid/README.md). Hardware qualification pending.
+
 ## Build
 
 Activate ESP-IDF 6.1 with ESP32 support and run:
