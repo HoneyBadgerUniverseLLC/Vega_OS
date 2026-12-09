@@ -8,3 +8,13 @@
 - 2026-12-08: 8 SD payload files copied and SHA-256 verified on Mac. Host protocol tests passed. ESP-IDF not on PATH; no firmware or on-device tests yet.
 
 - Physical board booted existing graphical audio demo. esptool detected ESP32-PICO-D4 revision 1.1, 4 MB flash. First CI build failed on obsolete FabGL DAC HAL calls; added ESP-IDF 6.1 compatibility patch. Backup at 460800 baud failed; retry at 115200 underway. No writes to board.
+
+## First light — 2026-12-08
+
+- ESP32-PICO-D4 revision 1.1, 4 MB flash confirmed via esptool.
+- Factory flash read at 115200 baud: 4,194,304 bytes. SHA-256 recorded locally and esptool verified the backup against physical flash. Backup remains outside Git.
+- GitHub Actions run 48223684070 successfully compiled commit bbc3e37 after the DAC HAL compatibility fix.
+- Bootloader, partition table and 376,944-byte Vega/OS application flashed successfully with write verification.
+- Physical monitor photographs confirm the Vega/OS 0.1.0-dev banner, VGA terminal, SD mount and command prompt. Keyboard commands HELP, DIR, VER, MEM and HELLO successfully exercised.
+- First boot memory: 142,616 bytes free internal, 77,976 bytes free DMA (subset of internal), zero reported free PSRAM.
+- Mouse, audio, Wi-Fi, Bluetooth and coprocessor functionality remain unqualified in Vega/OS.
