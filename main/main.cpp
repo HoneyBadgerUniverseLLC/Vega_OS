@@ -76,7 +76,7 @@ static void connect_prompt(bool legacy) {
 static void execute(char* line) {
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
     if(run_native_app(line,sd_ok,display,term)) return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  APPS\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | OFF\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) connect_prompt(false);
@@ -87,6 +87,8 @@ static void execute(char* line) {
     else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-dev | ESP32 | Honey Badger Universe\r\n");
     else if(!strcmp(line,"PSRAM")) psram_report(out);
     else if(!strcmp(line,"PSRAM TEST")) psram_test(out);
+    else if(!strcmp(line,"HIMEM")) himem_report(out);
+    else if(!strcmp(line,"HIMEM TEST")) himem_test(out);
     else if(!strcmp(line,"MEM")) print_info();
     else if(!strcmp(line,"DIR")) list_files();
     else if(!strcmp(line,"BOOT")) show_file("/sd/VEGA/SYSTEM/BOOT.TXT");

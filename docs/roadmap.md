@@ -18,3 +18,27 @@ Networking is off by default. No public control listeners or passwords in source
 See [application suite and architecture](applications.md) for the native tools and longer-term productivity and desktop scope.
 
 Track internal/DMA heap, largest free blocks, flash size, frame rate and stability for each milestone. Prefer cooperative application lifecycles and measured capabilities to claims of general multitasking. Keep research prototypes separate from the stable system.
+
+## After first light
+
+- 0.2: qualify HIMEM separately from mapped PSRAM; measure both cores,
+  internal/DMA heap, banked throughput and Wi-Fi. Consider a volatile RAM
+  disk only after bank isolation and repeated tests pass.
+- 0.3: finish mouse, audio, and existing app qualification. Add a bounded
+  editor with safe file replacement and an image viewer.
+- 0.4: HB BASIC with an on-device editor, graphics and local files. Explore
+  a portable bytecode format separately from native firmware.
+- 0.5: Burrows desktop: focus, clipping, menus, file manager and clipboard.
+  Keep the original green shell. Start with one foreground app.
+- 0.6: versioned SDK, validated SD application packages and HB Link
+  graphics/input services; integrate with Time Warp Studio.
+- 0.7: investigate Bluetooth and multimedia, independently gated.
+- 0.8: expand local productivity tools (spreadsheet, records, planner,
+  terminal) and game SDK (tiles, sprites, audio); explore original arcade
+  games, including a space shooter and Reversi.
+- 0.9: measure throughput, stability, image size and resource budgets.
+- 1.0: recovery and reproducible standalone release.
+
+Build in small steps; do not trade the working VGA console for unqualified
+features. Native code loading, general multitasking, and full web/email
+clients are research items, not release promises.

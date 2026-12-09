@@ -39,3 +39,18 @@ vega-sd: Boot banner: read successfully
 The physical VGA terminal reported 8,388,608 bytes detected, 4,194,304 bytes mapped, 4,189,156 bytes free, and a largest block of 4,128,768 bytes. `PSRAM TEST` passed on 3,145,728 bytes in 2,934 ms, using two address-dependent patterns; the buffer was released and the shell prompt returned. Free internal RAM: 67,588 bytes; DMA-capable free RAM: 60,936 bytes. SD mounted.
 
 [Photograph of the actual test result](images/psram-test.webp).
+
+## Banked RAM experiment (development branch)
+
+HIMEM reports the SDK's banked capacity and free bytes. HIMEM TEST reserves
+one 32 KiB mapping window and tests up to 4 MiB of available banked RAM.
+It writes every bank before verifying any, using two address-dependent
+patterns to detect aliasing. It releases allocations on normal completion.
+An unmap failure requires reboot. No SD or flash writes occur in the test.
+
+The window reduces directly mapped heap; do not assume all physical RAM is
+simultaneously addressable. Test with Wi-Fi off first, record MEM and HIMEM
+before and after, repeat the test, then exercise VGA, SD and TesseraGrid.
+No hardware results yet. Keep the original image for recovery.
+
+Reference: https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/himem.html
