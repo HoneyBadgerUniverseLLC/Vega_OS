@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "native_apps.hpp"
 #include "app_core.hpp"
-#include "esp_heap_caps.h"
+#include "memory.hpp"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <cstdio>
@@ -65,9 +65,10 @@ void note(fabgl::Terminal& t,bool sd,const char* name){
     if(!sd){out(t,"SD unavailable.\r\n");return;}
     char path[48];if(!path_for(name,path,sizeof path)){out(t,"NOTES NAME.TXT (new file only)\r\n");return;}
     struct stat st{};if(stat(path,&st)==0||errno!=ENOENT){out(t,"File exists or path unavailable.\r\n");return;}
-    constexpr size_t cap=16384;
-    char* buf=static_cast<char*>(heap_caps_malloc(cap,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
-    if(!buf){out(t,"16 KiB external buffer unavailable.\r\n");return;}
+    constexpr size_t cap=65536;
+    vega::AppBuffer storage(cap);
+    char* buf=static_cast<char*>(storage.data());
+    if(!buf){out(t,"64 KiB external buffer unavailable.\r\n");return;}
     size_t n=0;
     out(t,"New note: Ctrl-S saves, Esc cancels. Enter starts a line.\r\n");
     for(;;){
@@ -86,7 +87,6 @@ void note(fabgl::Terminal& t,bool sd,const char* name){
         if(k==13||k==10){buf[n++]='\n';out(t,"\r\n");}
         else if(k>=32&&k<=126){buf[n++]=char(k);t.write(char(k));}
     }
-    heap_caps_free(buf);
 }
 void calendar(fabgl::Terminal& t,const char* args){
     int y=0,m=0;if(!vega::parse_month(args,y,m)){out(t,"CALENDAR YYYY MM\r\n");return;}

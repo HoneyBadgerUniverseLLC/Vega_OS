@@ -12,3 +12,6 @@ test:
 
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/unix_shell.cpp tests/unix_shell_test.cpp -o .host-build/unix_shell_test
 	.host-build/unix_shell_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Imain tests/memory_policy_test.cpp -o .host-build/memory_policy_test
+	.host-build/memory_policy_test

@@ -42,3 +42,7 @@ Added a smaller version of the startup artwork above the normal shell, with a pi
 ## Wi-Fi heap guard — 2026-12-09
 
 Physical shell photo shows WIFI CONNECT first rejected key format, then refused startup due to the 64000-byte internal-heap guard. Chime generator now has scoped lifetime so its destructor releases audio DMA allocations; scan results allocated only while scanning, preferably in PSRAM. Guard retained and reports actual heap. Cause of low heap is not yet proven; validate before/after boot logs and WIFI SCAN on board.
+
+## Memory architecture refactor — 2026-12-09
+
+Added shared PSRAM-only application buffers, migrated Notes (64 KiB), Paint and Wi-Fi scan results, configured eligible Wi-Fi/lwIP PSRAM allocation and reduced fixed station buffers. Added staged heap logging and explicit internal/DMA admission checks. See [memory architecture](memory.md). Firmware and physical validation pending.

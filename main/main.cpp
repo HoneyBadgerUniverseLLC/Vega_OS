@@ -6,7 +6,7 @@
 #include "native_apps.hpp"
 #include "unix_shell.hpp"
 #include "esp_log.h"
-#include "esp_heap_caps.h"
+#include "memory.hpp"
 #include "esp_chip_info.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
@@ -31,12 +31,8 @@ static void shell_out(void*,const char* s){out(s);}
 static void shell_yield(void*){vTaskDelay(1);}
 static void prompt(){out("vega:");out(unix_shell.cwd());out("$ ");}
 static void print_info() {
-    char buf[160];
-    snprintf(buf,sizeof(buf),"Free internal RAM: %zu bytes\r\nFree DMA RAM: %zu bytes\r\nFree PSRAM: %zu bytes\r\n",
-        heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-        heap_caps_get_free_size(MALLOC_CAP_DMA),
-        heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-    out(buf);
+    vega::memory_report(out);
+    himem_report(out);
     out(sd_ok?"SD: mounted\r\n":"SD: unavailable\r\n");
 }
 static void list_files() {
@@ -124,16 +120,21 @@ extern "C" void app_main() {
     esp_chip_info(&chip);
     ESP_LOGI("vega","Vega/OS lab 0.1; cores=%d revision=%d",chip.cores,chip.revision);
     char banner[64]{};
+    vega::memory_log("app entry");
     sd_ok=mount_system_card();
+    vega::memory_log("SD mount");
     bool banner_ok=sd_ok&&read_boot_banner(banner,sizeof(banner));
     ps2.begin(fabgl::PS2Preset::KeyboardPort0);
     display.begin();
     display.setResolution(VGA_640x480_60Hz);
+    vega::memory_log("VGA ready");
     show_splash(display,sd_ok);
     play_startup_chime();
+    vega::memory_log("audio released");
     vTaskDelay(pdMS_TO_TICKS(splash_hold_ms));
     term.begin(&display);
     term.connectLocally();
+    vega::memory_log("terminal ready");
     show_boot_header(display,term);
     out(banner_ok?banner:"Internal boot");
     out("\r\n");
@@ -141,6 +142,7 @@ extern "C" void app_main() {
     psram_report(out);
     out("Type HELP or man for commands.\r\n\r\n");
     prompt();
+    vega::memory_log("shell ready");
     char line[192]{};
     unsigned n=0;
     bool overflow=false;

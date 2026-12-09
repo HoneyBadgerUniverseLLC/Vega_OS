@@ -2,7 +2,7 @@
 
 Board: VGA32 V1.4, ESP32-PICO-D4 rev 1.1. The LILYGO schematic shows IPS6404 U10 (64 Mbit); population and capacity were subsequently confirmed on hardware (see qualification below). SolarOS's matching board config enables 40 MHz PSRAM and does not override the PICO chip-select default. Start with ESP-IDF's default GPIO10 PSRAM CS, 40 MHz flash/RAM, automatic detection and revision-1 cache workaround. Do not change GPIO or flash voltage/eFuses.
 
-Use capability allocation only. Keep ordinary malloc, VGA DMA, stack and existing services internal by default. Missing PSRAM is tolerated; a boot memory-test failure may still abort. Retain known-good firmware for recovery.
+Use capability allocation. The original lab configuration kept ordinary malloc, VGA DMA and task stacks internal by default. The newer memory service places Vega-owned application buffers in PSRAM and asks ESP-IDF to prefer PSRAM for eligible Wi-Fi/lwIP allocations; legacy driver defaults remain unchanged. Missing PSRAM is tolerated; a boot memory-test failure may still abort. Retain known-good firmware for recovery.
 
 Commands:
 - MEM: current internal/DMA/external free heap.

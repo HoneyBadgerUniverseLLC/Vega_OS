@@ -12,7 +12,7 @@ Vega/OS is a standalone personal computer first, and an intelligent peripheral s
 | Files | FILES, bounded user directory listing | Navigation, copy, rename, explicit deletion confirmation |
 | Viewer | VIEW, bounded text preview | Paging, find, multiple document formats |
 | Hex viewer | HEX, bounded binary preview | Offset navigation, search |
-| Notes | NOTES NAME.TXT, 16 KiB PSRAM scratchpad, create-only save | Open/edit/save existing files, undo, atomic replacement and recovery |
+| Notes | NOTES NAME.TXT, 64 KiB PSRAM scratchpad, create-only save | Open/edit/save existing files, undo, atomic replacement and recovery |
 | Paint | PAINT, 32x24 eight-color keyboard sketchpad | PS/2 mouse, brushes, SD image files |
 | TesseraGrid | Firmware-resident; native graphics verified | Controls and long-duration qualification |
 | System information | SYS, MEM, PSRAM | Graphical settings, storage and resource monitor |
@@ -34,8 +34,8 @@ New APPS suite is source-implemented, host-tested for its portable core, and pen
 
 - One foreground application owns the display and keyboard at a time; return to shell on exit.
 - Keep essential tools in firmware and user files on SD; no app loading from SD until a versioned format and validation exist.
-- Use explicit PSRAM allocations for application data. The first notes buffer is 16 KiB; it is freed on exit. Ordinary allocations and VGA DMA remain internal.
-- Preserve the currently proven 4 MiB mapped external heap; the other 4 MiB is physical but not yet available to application code.
+- Use explicit PSRAM allocations for application data. The notes buffer is 64 KiB; it is freed on exit. The Vega application allocator is PSRAM-only. Legacy driver allocations and VGA DMA remain internal by default.
+- Preserve the mapped PSRAM heap; the other roughly 4 MiB is available through the experimental bank-switching API, pending hardware qualification.
 - Measure internal/DMA free heap, largest blocks, display latency, file I/O, flash usage and repeated launch/exit stability.
 - No unauthenticated remote control, no default network listeners, no SD formatting on mount failure.
 - Maintain the known-good boot image and factory backup. Flash only with explicit approval.

@@ -41,3 +41,5 @@ Run `make test` for host tests. See the [hardware notes](docs/hardware.md) befor
 Honey Badger Universe LLC. [GPL-3.0-only](LICENSE).
 
 The native [Unix-like shell](docs/shell.md) and planned Burrows desktop provide two complementary ways to use Vega.
+
+[Memory architecture and hardware qualification plan](docs/memory.md).

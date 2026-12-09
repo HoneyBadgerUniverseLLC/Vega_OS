@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "fabgl.h"
+#include "memory.hpp"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <algorithm>
@@ -17,8 +18,11 @@ void cell(fabgl::Canvas& c,int x,int y,uint8_t col,bool cursor){
 void run_paint(fabgl::VGA16Controller& display,fabgl::Terminal& term){
     fabgl::Canvas c(&display);
     if(c.getWidth()<640||c.getHeight()<480){term.write("Paint needs 640x480.\r\n");return;}
+    vega::AppBuffer storage(W*H);
+    if(!storage){term.write("Paint: PSRAM unavailable.\r\n");return;}
+    auto* pixels=static_cast<uint8_t*>(storage.data());
     term.enableCursor(false);vTaskDelay(pdMS_TO_TICKS(100));
-    uint8_t pixels[W*H]{};int x=0,y=0;uint8_t ink=2;
+    int x=0,y=0;uint8_t ink=2;
     c.setBrushColor(C::Black);c.clear();
     c.setPenColor(C::BrightWhite);c.drawText(12,8,"VEGA PAINT / RAM SKETCHPAD");
     c.drawText(12,26,"WASD move | SPACE draw | 0-7 color | C clear | Q exit");
@@ -35,7 +39,7 @@ void run_paint(fabgl::VGA16Controller& display,fabgl::Terminal& term){
             case 'D':x=std::min(W-1,x+1);break;
             case ' ':pixels[y*W+x]=ink;break;
             case 'C':
-                for(auto& v:pixels)v=0;
+                std::fill_n(pixels,W*H,0);
                 c.setBrushColor(C::Black);c.fillRectangle(L,T,L+W*S-1,T+H*S-1);break;
             default:if(k>='0'&&k<='7')ink=uint8_t(k-'0');break;
         }

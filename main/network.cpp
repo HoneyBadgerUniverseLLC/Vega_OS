@@ -4,7 +4,7 @@
 #include "esp_wifi_default.h"
 #include "esp_netif.h"
 #include "esp_event.h"
-#include "esp_heap_caps.h"
+#include "memory.hpp"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -21,18 +21,19 @@ void report(VegaOutput out,const char* what,esp_err_t e) {
 void ssid_text(char* dst,const uint8_t* src) {
     unsigned i=0;for(;i<32&&src[i];++i)dst[i]=(src[i]>=32&&src[i]<=126)?char(src[i]):'?';dst[i]=0;
 }
-void memory(VegaOutput out) {
-    char b[128];snprintf(b,sizeof b,"Internal free: %zu; largest block: %zu\r\n",
-       heap_caps_get_free_size(MALLOC_CAP_INTERNAL),heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));out(b);
-}
+void memory(VegaOutput out) {vega::memory_report(out);}
 void wipe(void* v,size_t n) {volatile unsigned char* p=static_cast<volatile unsigned char*>(v);while(n--)*p++=0;}
 bool hexkey(const char* s) {for(;*s;++s)if(!((*s>='0'&&*s<='9')||(*s>='a'&&*s<='f')||(*s>='A'&&*s<='F')))return false;return true;}
 bool on(VegaOutput out) {
     if(started)return true;
-    if(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)<64000){
-        out("Low heap; Wi-Fi not started (64000 internal bytes required).\r\n");
+    // Experimental low-memory station profile. Budget for DMA buffers,
+    // driver tasks and a safety margin; actual driver errors are authoritative.
+    const auto budget=vega::memory_stats();
+    if(!vega::wifi_budget_ok(budget)){
+        out("Low heap; Wi-Fi not started (48K internal, 32K DMA, 4K DMA block required).\r\n");
         memory(out);return false;
     }
+    vega::memory_log("before Wi-Fi init");
     auto e=nvs_flash_init();if(e!=ESP_OK){report(out,"NVS (not erased)",e);return false;}
     e=esp_netif_init();if(e!=ESP_OK&&e!=ESP_ERR_INVALID_STATE){report(out,"netif",e);return false;}
     e=esp_event_loop_create_default();if(e!=ESP_OK&&e!=ESP_ERR_INVALID_STATE){report(out,"events",e);return false;}
@@ -46,7 +47,12 @@ bool on(VegaOutput out) {
     if(e==ESP_OK)e=esp_wifi_set_mode(WIFI_MODE_STA);
     if(e==ESP_OK)e=esp_wifi_start();
     if(e!=ESP_OK){report(out,"Wi-Fi start",e);wifi_off(out);return false;}
-    started=true;out("Wi-Fi on (station only).\r\n");memory(out);return true;
+    started=true;
+    vega::memory_log("Wi-Fi started");
+    if(vega::memory_stats().internal_free<8192){
+        out("Wi-Fi stopped: internal memory safety margin exhausted.\r\n");wifi_off(out);return false;
+    }
+    out("Wi-Fi on (station only).\r\n");memory(out);return true;
 }
 }
 void wifi_off(VegaOutput out) {
@@ -58,7 +64,7 @@ void wifi_off(VegaOutput out) {
         auto e=esp_wifi_deinit();if(e!=ESP_OK){report(out,"Wi-Fi deinit",e);return;}initialized=false;
     }
     if(sta){esp_netif_destroy_default_wifi(sta);sta=nullptr;}
-    out("Wi-Fi off.\r\n");memory(out);
+    out("Wi-Fi off.\r\n");vega::memory_log("Wi-Fi off");memory(out);
 }
 void wifi_status(VegaOutput out) {
     if(!started){out("Wi-Fi off.\r\n");return;}
@@ -80,17 +86,17 @@ void wifi_scan(VegaOutput out) {
     e=esp_wifi_scan_get_ap_num(&total);if(e!=ESP_OK){esp_wifi_clear_ap_list();report(out,"Scan count",e);return;}
     uint16_t n=total<16?total:16;
     if(n){
-        auto* records=static_cast<wifi_ap_record_t*>(heap_caps_calloc(n,sizeof(wifi_ap_record_t),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
-        if(!records)records=static_cast<wifi_ap_record_t*>(heap_caps_calloc(n,sizeof(wifi_ap_record_t),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
+        vega::AppBuffer storage(n*sizeof(wifi_ap_record_t));
+        auto* records=static_cast<wifi_ap_record_t*>(storage.data());
         if(!records){esp_wifi_clear_ap_list();out("Scan record allocation failed.\r\n");return;}
         e=esp_wifi_scan_get_ap_records(&n,records);
-        if(e!=ESP_OK){heap_caps_free(records);report(out,"Scan records",e);esp_wifi_clear_ap_list();return;}
+        if(e!=ESP_OK){report(out,"Scan records",e);esp_wifi_clear_ap_list();return;}
         for(unsigned i=0;i<n;++i){
             char ssid[33],b[128];ssid_text(ssid,records[i].ssid);
             const char* sec=records[i].authmode==WIFI_AUTH_OPEN?"OPEN":records[i].authmode==WIFI_AUTH_WEP?"WEP":records[i].authmode==WIFI_AUTH_WPA2_PSK?"WPA2":"OTHER";
             snprintf(b,sizeof b,"%2u %-32s %4d dBm %s\r\n",i+1,ssid,int(records[i].rssi),sec);out(b);
         }
-        heap_caps_free(records);
+
     }else esp_wifi_clear_ap_list();
     char b[80];snprintf(b,sizeof b,"%u found; up to 16 shown.\r\n",unsigned(total));out(b);
 }
