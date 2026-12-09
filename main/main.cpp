@@ -2,6 +2,7 @@
 #include "fabgl.h"
 #include "storage.hpp"
 #include "network.hpp"
+#include "remote.hpp"
 #include "psram_lab.hpp"
 #include "native_apps.hpp"
 #include "unix_shell.hpp"
@@ -28,9 +29,9 @@ void show_splash(fabgl::VGA16Controller&, bool);
 void show_boot_header(fabgl::VGA16Controller&, fabgl::Terminal&);
 void play_startup_chime();
 void run_tesseragrid(fabgl::VGA16Controller&,fabgl::Terminal&);
-static void out(const char* s) { term.write(s); }
+static void out(const char* s) { term.write(s); remote_emit(s); }
 static void shell_out(void*,const char* s){out(s);}
-static void shell_yield(void*){vTaskDelay(1);}
+static void shell_yield(void*){remote_poll();vTaskDelay(1);}
 static void prompt(){out("vega:");out(unix_shell.cwd());out("$ ");}
 static void print_info() {
     vega::memory_report(out);
@@ -43,7 +44,7 @@ static void list_files() {
     if(!d) { out("Cannot open /VEGA\r\n"); return; }
     while(auto* e=readdir(d)) {
         for(const unsigned char* p=(const unsigned char*)e->d_name;*p;++p)
-            term.write(char(*p>=32&&*p<=126?*p:'?'));
+            {char c=char(*p>=32&&*p<=126?*p:'?');term.write(c);remote_emit_char(c);}
         out("\r\n");
     }
     closedir(d);
@@ -56,7 +57,7 @@ static void show_file(const char* path) {
         int c=fgetc(f);
         if(c==EOF) break;
         if(c=='\n') out("\r\n");
-        else if(c>=32&&c<=126) term.write(char(c));
+        else if(c>=32&&c<=126) {term.write(char(c));remote_emit_char(char(c));}
     }
     fclose(f);
     out("\r\n");
@@ -81,19 +82,28 @@ static void connect_prompt(bool legacy) {
     volatile char* p=password;for(unsigned i=0;i<sizeof password;++i)p[i]=0;
 }
 
-static void execute(char* line) {
+static void execute(char* line,bool remote=false) {
     if(unix_shell.run(line,sd_ok,shell_out,nullptr,shell_yield))return;
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
+    if(remote){
+        // Explicit allowlist: no credential prompts, reset, network reconfiguration,
+        // or remote service administration from the network.
+        const char* allowed[]={"APPS","CALC","CALENDAR","FILES","VIEW","HEX","NOTES","PAINT","TESSERA","TESSERAGRID","SYS","MEM","PSRAM","HIMEM","IP","WIFI STATUS","VER","HELP","DIR","BOOT","HELLO"};
+        bool ok=false;
+        for(auto name:allowed){size_t n=strlen(name);if(!strncmp(line,name,n)&&(line[n]==0||line[n]==' ')){ok=true;break;}}
+        if(!ok||!strcmp(line,"PSRAM TEST")||!strcmp(line,"HIMEM TEST")){out("Remote: command unavailable.\r\n");return;}
+    }
+    if(remote_command(line,out))return;
     if(run_native_app(line,sd_ok,display,term)) return;
     if(theme_command(line,term))return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | ON | OFF | FORGET\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
-    else if(!strcmp(line,"WIFI CONNECT")) connect_prompt(false);
-    else if(!strcmp(line,"WIFI LEGACY")) connect_prompt(true);
+    else if(!strcmp(line,"WIFI CONNECT")) {remote_command("REMOTE OFF",out);connect_prompt(false);}
+    else if(!strcmp(line,"WIFI LEGACY")) {remote_command("REMOTE OFF",out);connect_prompt(true);}
     else if(!strcmp(line,"WIFI ON")) wifi_on(out);
-    else if(!strcmp(line,"WIFI FORGET")) wifi_forget(out);
-    else if(!strcmp(line,"WIFI OFF")) wifi_off(out);
+    else if(!strcmp(line,"WIFI FORGET")) {remote_command("REMOTE OFF",out);wifi_forget(out);}
+    else if(!strcmp(line,"WIFI OFF")) {remote_command("REMOTE OFF",out);wifi_off(out);}
     else if(!strcmp(line,"WIFI STATUS")||!strcmp(line,"IP")) wifi_status(out);
     else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio: startup chime (experimental). Mouse and Bluetooth: not enabled.\r\n");}
     else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-dev | ESP32 | Honey Badger Universe LLC\r\n");
@@ -158,12 +168,17 @@ extern "C" void app_main() {
     bool overflow=false;
     while(true) {
         wifi_poll();
+        remote_poll();
+        char remote_line[192];
+        if(n==0&&!overflow&&remote_take_command(remote_line,sizeof remote_line)){
+            remote_begin();execute(remote_line,true);remote_finish();prompt();
+        }
         if(term.available()) {
             int c=term.read();
             if(c==13||c==10) {
                 out("\r\n");
                 if(overflow) out("Command too long.\r\n");
-                else { line[n]=0; execute(line); }
+                else { line[n]=0; remote_begin(false);execute(line);remote_finish(); }
                 n=0; overflow=false;
                 prompt();
             } else if(c==8||c==127) {

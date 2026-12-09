@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "native_apps.hpp"
+#include "remote.hpp"
 #include "app_core.hpp"
 #include "memory.hpp"
 #include "freertos/FreeRTOS.h"
@@ -14,9 +15,9 @@
 #include <sys/stat.h>
 void run_paint(fabgl::VGA16Controller&,fabgl::Terminal&);
 namespace {
-void out(fabgl::Terminal& t,const char* s){t.write(s);}
+void out(fabgl::Terminal& t,const char* s){t.write(s);remote_emit(s);}
 void safe_text(fabgl::Terminal& t,const char* s){
-    for(;*s;++s){unsigned char c=*s;t.write(char(c>=32&&c<=126?c:'?'));}
+    for(;*s;++s){unsigned char c=*s;char ch=char(c>=32&&c<=126?c:'?');t.write(ch);remote_emit_char(ch);}
 }
 bool command(const char* line,const char* name){
     size_t n=strlen(name);return !strncmp(line,name,n)&&(line[n]==0||line[n]==' ');
@@ -50,7 +51,7 @@ void view(fabgl::Terminal& t,bool sd,const char* name,bool hex){
         if(hex){
             char b[20];if(i%16==0){snprintf(b,sizeof b,"%04X: ",i);out(t,b);}
             snprintf(b,sizeof b,"%02X ",unsigned(c));out(t,b);if(i%16==15)out(t,"\r\n");
-        }else if(c=='\n')out(t,"\r\n");else if(c!='\r')t.write(char(c>=32&&c<=126?c:'.'));
+        }else if(c=='\n')out(t,"\r\n");else if(c!='\r'){char ch=char(c>=32&&c<=126?c:'.');t.write(ch);remote_emit_char(ch);}
         if((i&63)==63)vTaskDelay(1);
     }
     if(ferror(f))out(t,"\r\nRead error.");
@@ -58,8 +59,7 @@ void view(fabgl::Terminal& t,bool sd,const char* name,bool hex){
     fclose(f);out(t,"\r\n");
 }
 int key(fabgl::Terminal& t){
-    while(!t.available())vTaskDelay(pdMS_TO_TICKS(10));
-    return t.read();
+    for(;;){int k=remote_key(t);if(k>=0)return k;vTaskDelay(pdMS_TO_TICKS(10));}
 }
 void note(fabgl::Terminal& t,bool sd,const char* name){
     if(!sd){out(t,"SD unavailable.\r\n");return;}
@@ -85,7 +85,7 @@ void note(fabgl::Terminal& t,bool sd,const char* name){
         if(k==8||k==127){if(n&&buf[n-1]!='\n'){--n;out(t,"\b\x1b[K");}continue;}
         if(n==cap){out(t,"\r\nBuffer full. Ctrl-S or Esc.\r\n");continue;}
         if(k==13||k==10){buf[n++]='\n';out(t,"\r\n");}
-        else if(k>=32&&k<=126){buf[n++]=char(k);t.write(char(k));}
+        else if(k>=32&&k<=126){buf[n++]=char(k);t.write(char(k));remote_emit_char(char(k));}
     }
 }
 void calendar(fabgl::Terminal& t,const char* args){

@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Vega/OS authenticated LAN console. Python 3 standard library only."""
+import argparse
+import getpass
+import hashlib
+import hmac
+import os
+import select
+import socket
+import sys
+import termios
+import tty
+
+
+def packet(key, nonce, seq, payload):
+    message = f"{nonce}:{seq}:{payload}".encode("ascii")
+    return hmac.new(key, message, hashlib.sha256).hexdigest().encode() + b" " + payload.encode("ascii") + b"\n"
+
+
+class Console:
+    def __init__(self, sock, key):
+        self.sock, self.key = sock, key
+        self.buffer = bytearray()
+        self.seq = 0
+        while b"\n" not in self.buffer:
+            self.receive()
+        greeting = self.pop()
+        if not greeting.startswith(b"VEGA1 ") or len(greeting) != 38:
+            raise ValueError("unexpected Vega greeting")
+        self.nonce = greeting[6:].decode("ascii")
+        bytes.fromhex(self.nonce)
+
+    def receive(self):
+        data = self.sock.recv(4096)
+        if not data:
+            raise EOFError("Vega disconnected")
+        self.buffer.extend(data)
+        if len(self.buffer) > 16384:
+            raise ValueError("oversized response")
+
+    def pop(self):
+        if b"\n" not in self.buffer:
+            return None
+        line, _, rest = self.buffer.partition(b"\n")
+        self.buffer = bytearray(rest)
+        return bytes(line)
+
+    def send(self, payload):
+        self.sock.sendall(packet(self.key, self.nonce, self.seq, payload))
+        self.seq += 1
+
+    @staticmethod
+    def frame(line):
+        if not sys.stdout.isatty():
+            return
+        _, kind, sx, sy, gen, pop, payload = line.split(b" ", 6)
+        x, y = int(sx), int(sy)
+        data = bytes.fromhex(payload.decode("ascii"))
+        rows = []
+        if kind == b"LIFE" and len(data) == 512:
+            # Two cell rows per terminal row, compact live state preview.
+            for j in range(0, 64, 2):
+                row = []
+                for i in range(64):
+                    a, b = j * 64 + i, (j + 1) * 64 + i
+                    if x == i and y in (j, j + 1):
+                        row.append("@")
+                    else:
+                        row.append(" ▀▄█"[((data[a//8] >> (a%8)) & 1) + 2*((data[b//8] >> (b%8)) & 1)])
+                rows.append("".join(row))
+            heading = f"TesseraGrid  GEN {int(gen)}  POP {int(pop)}  | Q exits"
+        elif kind == b"PAINT" and len(data) == 768:
+            palette = [40, 44, 42, 46, 41, 45, 43, 47]
+            if any(v > 7 for v in data):
+                return
+            for j in range(24):
+                rows.append("".join(f"\x1b[{palette[data[j*32+i]]}m" + ("[]" if (i,j)==(x,y) else "  ") for i in range(32)) + "\x1b[0m")
+            heading = "Vega Paint | WASD, Space, 0-7, C, Q"
+        else:
+            return
+        sys.stdout.write("\x1b[H\x1b[2J" + heading + "\r\n" + "\r\n".join(rows) + "\r\n")
+        sys.stdout.flush()
+
+    def run(self, command):
+        if not command or len(command) > 191 or any(not 32 <= ord(c) <= 126 for c in command):
+            raise ValueError("command must be 1-191 printable ASCII characters")
+        self.send("RUN " + command)
+        fd = sys.stdin.fileno()
+        interactive = sys.stdin.isatty()
+        previous = termios.tcgetattr(fd) if interactive else None
+        accepted = False
+        try:
+            if interactive:
+                tty.setraw(fd)
+            while True:
+                while (line := self.pop()) is not None:
+                    if line == b"OK":
+                        accepted = True
+                    elif line == b"DONE":
+                        return True
+                    elif line.startswith(b"O "):
+                        sys.stdout.buffer.write(bytes.fromhex(line[2:].decode("ascii")))
+                        sys.stdout.buffer.flush()
+                    elif line.startswith(b"F "):
+                        self.frame(line)
+                    elif line.startswith(b"ERR "):
+                        print(line.decode("ascii", "replace"), file=sys.stderr)
+                        if not accepted:
+                            return False
+                readers = [self.sock] + ([fd] if interactive and accepted else [])
+                ready, _, _ = select.select(readers, [], [], None)
+                if self.sock in ready:
+                    self.receive()
+                if fd in ready:
+                    k = os.read(fd, 1)
+                    if not k or k == b"\x1d":  # Ctrl-] disconnects locally
+                        return False
+                    if 0 < k[0] < 128:
+                        self.send(f"KEY {k[0]:02x}")
+        finally:
+            if previous is not None:
+                termios.tcsetattr(fd, termios.TCSADRAIN, previous)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("host", help="Vega IPv4 address")
+    parser.add_argument("command", nargs="*", help="one command; omit for interactive console")
+    args = parser.parse_args()
+    try:
+        secret = bytes.fromhex(getpass.getpass("Vega session key: "))
+        if len(secret) != 32:
+            raise ValueError("expected a 64-digit hexadecimal session key")
+        with socket.create_connection((args.host, 4627), timeout=10) as sock:
+            console = Console(sock, secret)
+            sock.settimeout(None)
+            if args.command:
+                return 0 if console.run(" ".join(args.command)) else 1
+            print("Vega remote console. Type exit to disconnect; Ctrl-] exits a running session.")
+            while True:
+                cmd = input("vega> ").strip()
+                if cmd.lower() == "exit":
+                    return 0
+                if cmd and not console.run(cmd):
+                    return 1
+    except (OSError, ValueError, EOFError, KeyboardInterrupt) as exc:
+        print(f"Remote console: {exc or 'disconnected'}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

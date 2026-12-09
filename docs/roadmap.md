@@ -13,7 +13,7 @@ Vega is a standalone personal computer first and a coprocessor second. Boot with
 | 0.7 | Bluetooth | Separate feature gate for Classic/BLE; memory and radio coexistence tests |
 | 1.0 | Standalone system | Recovery, regression tests, reproducible builds, documented hardware limits |
 
-Networking is off by default. No public control listeners or passwords in source, logs or SD files. Initial Wi-Fi keys are entered without echo and kept in volatile driver storage only. WEP is explicitly opt-in for isolated legacy networks. Bluetooth, audio and other optional services must be independently enabled and measured. A second board is optional and may serve as a separate regression/research unit.
+Networking is off by default. No public control listeners or passwords in source, logs or SD files. Wi-Fi keys are entered without echo and saved in unencrypted NVS for station reconnect. The remote session key is separate, ephemeral and never persisted. WEP is explicitly opt-in for isolated legacy networks. Bluetooth, audio and other optional services must be independently enabled and measured. A second board is optional and may serve as a separate regression/research unit.
 
 See [application suite and architecture](applications.md) for the native tools and longer-term productivity and desktop scope.
 
@@ -46,3 +46,7 @@ clients are research items, not release promises.
 ## Burrows desktop
 
 Burrows is the name of the planned Vega/OS graphical desktop, shared in spirit with Mellivora/OS. The native Unix-like shell remains available independently. First milestones: PS/2 mouse qualification, pointer, launcher, then window and application lifecycle management.
+
+## Remote console
+
+The initial Mac remote console is implemented on the research branch. It shares the physical foreground application lifecycle, with authenticated requests and application state previews. See [remote console](remote.md). Hardware qualification remains pending.

@@ -52,3 +52,7 @@ Added shared PSRAM-only application buffers, migrated Notes (64 KiB), Paint and 
 ## 2026-12-09: native shell scripts
 
 The 63b9761 build was flashed and booted on VGA32. Boot log confirms 8 MB PSRAM detection and memory test, SD mount, VGA, audio and shell readiness; the owner exercised the firmware and reported no functional problems so far, with console themes still needing refinement. Added native write/append, status, and bounded source scripts. Host regression tests cover creation, no-overwrite, protected paths, script failure and size limits. New script commands have not yet been exercised on the physical board.
+
+## 2026-12-09: remote console
+
+Added an opt-in WPA2/WPA3 LAN service, per-request challenge/HMAC authentication, a single foreground command dispatcher and Mac Python client. TesseraGrid and Paint export compact application state previews. Host tests cover client HMAC and socket framing; actual firmware build and board tests remain pending. The protocol does not encrypt or authenticate replies, and is not intended for untrusted networks.

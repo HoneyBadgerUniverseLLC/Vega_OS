@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "fabgl.h"
+#include "remote.hpp"
 #include "console_theme.hpp"
 #include "tessera_app.hpp"
 #include "esp_timer.h"
@@ -65,8 +66,9 @@ public:
         int y=top+64*scale+10;
         text(left,y,"WASD Move   E Edit   B Edge   +/- Speed   P Glider");
         cv.waitCompletion(false);
+        remote_frame("LIFE",f.cells,512,f.x,f.y,(unsigned long)f.generation,(unsigned long)f.population);
     }
-    int key() override { return term.available()?term.read():-1; }
+    int key() override { return remote_key(term); }
     uint32_t millis() override {return uint32_t(esp_timer_get_time()/1000);}
     void sleep(unsigned ms) override {vTaskDelay(pdMS_TO_TICKS(ms));}
     void end() override {

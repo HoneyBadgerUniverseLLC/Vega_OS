@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "fabgl.h"
+#include "remote.hpp"
 #include "console_theme.hpp"
 #include "memory.hpp"
 #include "freertos/FreeRTOS.h"
@@ -30,8 +31,9 @@ void run_paint(fabgl::VGA16Controller& display,fabgl::Terminal& term){
     for(int i=0;i<8;++i){c.setBrushColor(colors[i]);c.fillRectangle(505,46+i*25,526,65+i*25);char b[2]={char('0'+i),0};c.setPenColor(C::BrightWhite);c.drawText(535,48+i*25,b);}
     cell(c,x,y,pixels[0],true);c.waitCompletion(false);
     for(;;){
-        if(!term.available()){vTaskDelay(pdMS_TO_TICKS(10));continue;}
-        int k=term.read();if(k>='a'&&k<='z')k-=32;if(k=='Q'||k==27)break;
+        remote_frame("PAINT",pixels,W*H,unsigned(x),unsigned(y));
+        int k=remote_key(term);if(k<0){vTaskDelay(pdMS_TO_TICKS(10));continue;}
+        if(k>='a'&&k<='z')k-=32;if(k=='Q'||k==27)break;
         int oldx=x,oldy=y;
         switch(k){
             case 'W':y=std::max(0,y-1);break;

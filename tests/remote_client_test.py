@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+import hashlib
+import hmac
+import importlib.util
+import pathlib
+import socket
+import unittest
+
+spec = importlib.util.spec_from_file_location("vega_remote", pathlib.Path(__file__).resolve().parents[1] / "tools/vega_remote.py")
+remote = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(remote)
+
+
+class RemoteClientTests(unittest.TestCase):
+    def test_packet_and_sequence(self):
+        key = bytes(range(32))
+        nonce = "0123456789abcdef0123456789abcdef"
+        expected = hmac.new(key, b"0123456789abcdef0123456789abcdef:0:RUN ls", hashlib.sha256).hexdigest()
+        self.assertEqual(remote.packet(key, nonce, 0, "RUN ls"), expected.encode() + b" RUN ls\n")
+        self.assertNotEqual(remote.packet(key, nonce, 1, "RUN ls"), remote.packet(key, nonce, 0, "RUN ls"))
+        self.assertNotEqual(remote.packet(key, nonce, 0, "RUN cat"), remote.packet(key, nonce, 0, "RUN ls"))
+
+    def test_socket_framing(self):
+        a, b = socket.socketpair()
+        nonce = "0123456789abcdef0123456789abcdef"
+        key = bytes(range(32))
+        with a, b:
+            b.sendall(b"VEGA1 " + nonce.encode() + b"\n")
+            c = remote.Console(a, key)
+            c.send("PING")
+            self.assertEqual(b.recv(512), remote.packet(key, nonce, 0, "PING"))
+            c.send("STATE")
+            self.assertEqual(b.recv(512), remote.packet(key, nonce, 1, "STATE"))
+            b.sendall(b"O 68656c6c6f\nDONE\n")
+            c.receive()
+            self.assertEqual(c.pop(), b"O 68656c6c6f")
+            self.assertEqual(c.pop(), b"DONE")
+            self.assertIsNone(c.pop())
+
+
+if __name__ == "__main__":
+    unittest.main()

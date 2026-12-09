@@ -15,3 +15,5 @@ test:
 
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Imain tests/memory_policy_test.cpp -o .host-build/memory_policy_test
 	.host-build/memory_policy_test
+
+	PYTHONDONTWRITEBYTECODE=1 python3 tests/remote_client_test.py
