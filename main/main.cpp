@@ -18,6 +18,8 @@ static fabgl::VGA16Controller display;
 static fabgl::Terminal term;
 static fabgl::PS2Controller ps2;
 static bool sd_ok=false;
+void show_splash(fabgl::VGA16Controller&, bool);
+void play_startup_chime();
 void run_tesseragrid(fabgl::VGA16Controller&,fabgl::Terminal&);
 static void out(const char* s) { term.write(s); }
 static void print_info() {
@@ -76,15 +78,25 @@ static void connect_prompt(bool legacy) {
 static void execute(char* line) {
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
     if(run_native_app(line,sd_ok,display,term)) return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  CHIME\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | OFF\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) connect_prompt(false);
     else if(!strcmp(line,"WIFI LEGACY")) connect_prompt(true);
     else if(!strcmp(line,"WIFI OFF")) wifi_off(out);
     else if(!strcmp(line,"WIFI STATUS")||!strcmp(line,"IP")) wifi_status(out);
-    else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio, mouse, Bluetooth: not enabled in this build.\r\n");}
-    else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-dev | ESP32 | Honey Badger Universe\r\n");
+    else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio: startup chime (experimental). Mouse and Bluetooth: not enabled.\r\n");}
+    else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-dev | ESP32 | Honey Badger Universe LLC\r\n");
+    else if(!strcmp(line,"CHIME")) play_startup_chime();
+    else if(!strcmp(line,"SPLASH")) {
+        term.enableCursor(false);
+        vTaskDelay(pdMS_TO_TICKS(100));
+        show_splash(display,sd_ok);
+        play_startup_chime();
+        vTaskDelay(pdMS_TO_TICKS(750));
+        out("\x1b[40;92m\x1b[2J\x1b[H");
+        term.enableCursor(true);
+    }
     else if(!strcmp(line,"PSRAM")) psram_report(out);
     else if(!strcmp(line,"PSRAM TEST")) psram_test(out);
     else if(!strcmp(line,"HIMEM")) himem_report(out);
@@ -108,11 +120,14 @@ extern "C" void app_main() {
     ps2.begin(fabgl::PS2Preset::KeyboardPort0);
     display.begin();
     display.setResolution(VGA_640x480_60Hz);
+    show_splash(display,sd_ok);
+    play_startup_chime();
+    vTaskDelay(pdMS_TO_TICKS(750));
     term.begin(&display);
     term.connectLocally();
     term.enableCursor(true);
     out("\x1b[40;92m\x1b[2J\x1b[H");
-    out("HONEY BADGER UNIVERSE\r\nVega/OS 0.1.0-dev\r\n");
+    out("HONEY BADGER UNIVERSE LLC\r\nVega/OS 0.1.0-dev\r\n");
     out(banner_ok?banner:"Internal boot");
     out("\r\n");
     print_info();
