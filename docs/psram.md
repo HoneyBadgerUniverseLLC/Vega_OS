@@ -9,7 +9,7 @@ Commands:
 - PSRAM: initialized state, detected size returned by IDF, mapped external heap, free heap and largest external block.
 - PSRAM TEST: allocate up to 3 MiB of external heap, leave 64 KiB headroom in the largest block, write/read two address-dependent patterns, release buffer. No SD or flash writes.
 
-First boot with Wi-Fi off; capture serial log and VGA output. Run PSRAM TEST, then DIR and TESSERA, then test Wi-Fi separately. On classic ESP32, 8 MiB installed does not mean 8 MiB of directly mapped heap; approximately 4 MiB may be addressable with this configuration. Bank switching is a separate future experiment. The initial boot qualification is recorded below; the interactive stress test remains pending.
+First boot with Wi-Fi off; capture serial log and VGA output. Run PSRAM TEST, then DIR and TESSERA, then test Wi-Fi separately. On classic ESP32, 8 MiB installed does not mean 8 MiB of directly mapped heap; approximately 4 MiB may be addressable with this configuration. Bank switching is a separate future experiment. The initial boot qualification is recorded below; the interactive stress test is recorded below.
 
 References:
 - https://github.com/LilyGO/FabGL/blob/master/Schematic/vga32_v1.4.pdf
@@ -32,4 +32,10 @@ esp_psram: Adding pool of 4096K of PSRAM memory to heap allocator
 vega-sd: Boot banner: read successfully
 ```
 
-8 MiB physical external RAM confirmed; 4 MiB mapped into heap. Startup memory test passed. The remaining 4 MiB is not directly available and bank switching is untested. Interactive PSRAM TEST, VGA, keyboard, TesseraGrid, and Wi-Fi qualification on this build remain pending.
+8 MiB physical external RAM confirmed; 4 MiB mapped into heap. Startup memory test passed. The remaining 4 MiB is not directly available and bank switching is untested. VGA output and keyboard input were confirmed by the interactive test below. TesseraGrid and Wi-Fi qualification on this build remain pending.
+
+### Interactive memory test
+
+The physical VGA terminal reported 8,388,608 bytes detected, 4,194,304 bytes mapped, 4,189,156 bytes free, and a largest block of 4,128,768 bytes. `PSRAM TEST` passed on 3,145,728 bytes in 2,934 ms, using two address-dependent patterns; the buffer was released and the shell prompt returned. Free internal RAM: 67,588 bytes; DMA-capable free RAM: 60,936 bytes. SD mounted.
+
+[Photograph of the actual test result](images/psram-test.webp).

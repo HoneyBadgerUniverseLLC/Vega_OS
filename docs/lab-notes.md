@@ -21,4 +21,4 @@
 
 ## External RAM first light — 2026-12-08
 
-ESP-IDF detected 8 MiB external PSRAM at 40 MHz, mapped 4 MiB into the heap, and passed its startup memory test. SD boot banner read successfully. Firmware `6bed198`; see [PSRAM qualification](psram.md). Interactive stress test pending.
+ESP-IDF detected 8 MiB external PSRAM at 40 MHz, mapped 4 MiB into the heap, and passed its startup memory test. SD boot banner read successfully. Firmware `6bed198`; see [PSRAM qualification](psram.md). Interactive 3 MiB stress test passed in 2.934 seconds; buffer released and shell prompt returned. See the photograph in the README.

@@ -4,9 +4,14 @@ An experimental operating environment for the LILYGO TTGO VGA32 V1.4 (ESP32), de
 
 **Running on real hardware since December 8, 2026.**
 
-## First light — December 8, 2026
+## Before and after — December 8, 2026
 
-![Vega/OS on real hardware, green VGA terminal, VGA32 board and the original workbench](docs/images/first-light.webp)
+| First light | PSRAM first light |
+| --- | --- |
+| <img src="docs/images/first-light.webp" alt="First Vega/OS boot on the original workbench" width="480"> | <img src="docs/images/psram-test.webp" alt="Vega/OS reporting 8 MiB PSRAM and a successful 3 MiB stress test" width="480"> |
+| Initial boot, external RAM not enabled | 8 MiB detected, 4 MiB mapped, 3 MiB stress test passed |
+
+[Original first-light photo](docs/images/first-light.webp) · [Original PSRAM test photo](docs/images/psram-test.webp)
 
 *A completely unnecessary computer that absolutely needed to exist.*
 
@@ -23,7 +28,7 @@ Vega/OS 0.1.0-dev boots from onboard flash, displays its startup banner from the
 | Directory listing and file reading | Passed |
 | Version and memory reporting | Passed |
 
-The initial firmware is approximately 368 KiB. The first boot reported 142,616 bytes of free internal RAM, including 77,976 bytes of DMA-capable RAM. No PSRAM was reported.
+The initial firmware is approximately 368 KiB. The first boot reported 142,616 bytes of free internal RAM, including 77,976 bytes of DMA-capable RAM. No PSRAM was reported because initialization had not yet been enabled.
 
 Commands exercised on the physical board: `HELP`, `DIR`, `VER`, `MEM` and `HELLO`. The latter displays a sample BASIC source file; the interpreter is not implemented yet.
 
@@ -35,7 +40,7 @@ The native VGA port compiles successfully. Type `TESSERA` at the shell in firmwa
 
 ## External RAM diagnostic
 
-PSRAM initialization and the `PSRAM` / `PSRAM TEST` commands are experimental. See [memory qualification](docs/psram.md). Actual external capacity is not yet confirmed.
+The physical board has 8 MiB of PSRAM, of which 4 MiB is directly mapped. `PSRAM TEST` successfully wrote and verified 3,145,728 bytes with two address-dependent patterns in 2.934 seconds. Bank switching for the remaining memory is untested. See [memory qualification](docs/psram.md).
 
 ## Networking and system control
 
