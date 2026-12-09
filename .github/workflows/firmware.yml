@@ -4,6 +4,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Firmware profile
+        type: choice
+        options:
+          - standard
+          - diagnostic
+        default: standard
 permissions:
   contents: read
 jobs:
@@ -14,12 +22,16 @@ jobs:
       - name: Host protocol tests
         run: make test
       - name: Build ESP32 firmware
+        env:
+          PROFILE: ${{ inputs.profile || 'standard' }}
         run: |
-          docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1 bash -c "idf.py reconfigure && python tools/patch_fabgl.py && idf.py build"
+          flag=OFF
+          if [ "$PROFILE" = diagnostic ]; then flag=ON; fi
+          docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1 bash -c "idf.py -DVEGA_DIAGNOSTIC=$flag reconfigure && python tools/patch_fabgl.py && idf.py build"
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
-          name: vega-esp32-firmware
+          name: ${{ inputs.profile == 'diagnostic' && 'vega-ii-diagnostic-firmware' || 'vega-esp32-firmware' }}
           path: |
             build/*.bin
             build/bootloader/bootloader.bin

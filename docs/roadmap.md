@@ -69,3 +69,5 @@ development. Explore authenticated inter-node services, distributed
 workloads and HB Link only after the standalone system is mature.
 Each board retains its own memory and storage; no shared-memory
 architecture is implied.
+
+[Vega II diagnostic profile](diagnostics.md).

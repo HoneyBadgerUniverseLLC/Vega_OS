@@ -8,6 +8,9 @@
 #include "unix_shell.hpp"
 #include "esp_log.h"
 #include "memory.hpp"
+#ifdef VEGA_DIAGNOSTIC
+#include "diagnostic.hpp"
+#endif
 #include "nvs_flash.h"
 #include "console_theme.hpp"
 #include "esp_chip_info.h"
@@ -33,7 +36,13 @@ void run_tesseragrid(fabgl::VGA16Controller&,fabgl::Terminal&);
 static void out(const char* s) { term.write(s); remote_emit(s); }
 static void shell_out(void*,const char* s){out(s);}
 static void shell_yield(void*){remote_poll();vTaskDelay(1);}
-static void prompt(){out("vega:");out(unix_shell.cwd());out("$ ");}
+static void prompt(){
+#ifdef VEGA_DIAGNOSTIC
+    out("vega-II:");
+#else
+    out("vega:");
+#endif
+    out(unix_shell.cwd());out("$ ");}
 static void print_info() {
     vega::memory_report(out);
     himem_report(out);
@@ -86,6 +95,9 @@ static void connect_prompt(bool legacy) {
 static void execute(char* line,bool remote=false) {
     if(unix_shell.run(line,sd_ok,shell_out,nullptr,shell_yield))return;
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
+#ifdef VEGA_DIAGNOSTIC
+    if(diagnostic_command(line,sd_ok,remote,out))return;
+#endif
     if(remote){
         // Explicit allowlist: no credential prompts, reset, network reconfiguration,
         // or remote service administration from the network.
@@ -135,6 +147,9 @@ extern "C" void app_main() {
     esp_chip_info_t chip{};
     esp_chip_info(&chip);
     ESP_LOGI("vega","Vega/OS lab 0.1; cores=%d revision=%d",chip.cores,chip.revision);
+#ifdef VEGA_DIAGNOSTIC
+    ESP_LOGI("vega","VEGA II DIAGNOSTIC PROFILE");
+#endif
     auto nvs_error=nvs_flash_init();
     if(nvs_error!=ESP_OK)ESP_LOGW("vega","NVS unavailable: %s",esp_err_to_name(nvs_error));
     theme_load();
@@ -163,6 +178,10 @@ extern "C" void app_main() {
     out(sd_ok?"SD: ready\r\n":"SD: unavailable\r\n");
     wifi_boot();
     remote_boot();
+#ifdef VEGA_DIAGNOSTIC
+    out("VEGA II | DIAGNOSTIC / PROTOTYPING\r\n");
+    out("Type DIAG for hardware status or DIAG HELP for tests.\r\n");
+#endif
     out("Type HELP or man for commands.\r\n\r\n");
     prompt();
     vega::memory_log("shell ready");
