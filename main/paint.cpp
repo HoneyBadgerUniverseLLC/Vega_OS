@@ -33,7 +33,8 @@ void run_paint(fabgl::VGA16Controller& display,fabgl::Terminal& term){
     for(;;){
         remote_frame("PAINT",pixels,W*H,unsigned(x),unsigned(y));
         int k=remote_key(term);if(k<0){vTaskDelay(pdMS_TO_TICKS(10));continue;}
-        if(k>='a'&&k<='z')k-=32;if(k=='Q'||k==27)break;
+        if(k>='a'&&k<='z')k-=32;
+        if(k=='Q'||k==27)break;
         int oldx=x,oldy=y;
         switch(k){
             case 'W':y=std::max(0,y-1);break;
