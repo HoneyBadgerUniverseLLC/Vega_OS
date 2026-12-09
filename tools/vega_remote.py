@@ -7,6 +7,9 @@ import hashlib
 import hmac
 import ipaddress
 import os
+import pathlib
+import re
+import tempfile
 import select
 import socket
 import ssl
@@ -228,6 +231,93 @@ class Console:
                 termios.tcsetattr(fd, termios.TCSADRAIN, previous)
 
 
+TRANSFER_MAX = 65536
+CHUNK = 64
+
+
+def transfer_name(name):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,8}(\.[A-Za-z0-9_-]{1,3})?", name) or name.upper().startswith("VGT"):
+        raise ValueError("Use a FAT 8.3 filename outside the VGT staging namespace")
+    return name
+
+
+def request(console, command):
+    console.send(command)
+    while (reply := console.pop()) is None:
+        if not readable(console.sock, 10):
+            raise TimeoutError("Transfer response timed out")
+        console.receive()
+    if reply.startswith(b"ERR "):
+        raise ValueError(reply.decode("ascii", "replace"))
+    return reply
+
+
+def expect(console, command, reply):
+    if request(console, command) != reply:
+        raise ValueError("Unexpected transfer response")
+
+
+def upload(console, local, remote):
+    name = transfer_name(remote)
+    with open(local, "rb") as src:
+        data = src.read(TRANSFER_MAX + 1)
+    if len(data) > TRANSFER_MAX:
+        raise ValueError("File exceeds 64 KiB")
+    expect(console, f"PUT {name} {len(data)}", b"OK")
+    try:
+        for offset in range(0, len(data), CHUNK):
+            expect(console, "DATA " + data[offset:offset+CHUNK].hex(), b"OK")
+        expect(console, "COMMIT", b"END")
+    except BaseException:
+        # Closing the connection also discards an incomplete upload.
+        try:
+            expect(console, "ABORT", b"OK")
+        except Exception:
+            pass
+        raise
+    return len(data)
+
+
+def download(console, remote, local):
+    name = transfer_name(remote)
+    dest = pathlib.Path(local)
+    if dest.exists() or dest.is_symlink():
+        raise FileExistsError("Local destination already exists")
+    reply = request(console, "GET " + name)
+    if not re.fullmatch(rb"SIZE [0-9]{1,5}", reply):
+        raise ValueError("Unexpected download size")
+    size = int(reply[5:])
+    if size > TRANSFER_MAX:
+        raise ValueError("File exceeds 64 KiB")
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=dest.parent, prefix=".vega-", delete=False) as out:
+            temporary = pathlib.Path(out.name)
+            received = 0
+            while received < size:
+                reply = request(console, "NEXT")
+                if not re.fullmatch(rb"DATA (?:[0-9a-f]{2}){1,64}", reply):
+                    raise ValueError("Invalid download chunk")
+                data = bytes.fromhex(reply[5:].decode("ascii"))
+                if received + len(data) > size:
+                    raise ValueError("Download exceeds declared size")
+                out.write(data)
+                received += len(data)
+            expect(console, "NEXT", b"END")
+        # Publish only a complete file; hard link refuses an existing destination.
+        os.link(temporary, dest)
+    except BaseException:
+        try:
+            expect(console, "ABORT", b"OK")
+        except Exception:
+            pass
+        raise
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return size
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", help="Vega IPv4 address")
@@ -235,7 +325,12 @@ def main():
     parser.add_argument("--transport", choices=("socket", "nc"), default="socket", help="nc uses macOS netcat for the TCP connection")
     parser.add_argument("--keychain", action="store_true", help="read the session key from macOS Keychain")
     parser.add_argument("--tls", action="store_true", help="require TLS PSK; never fall back to plaintext")
+    transfers = parser.add_mutually_exclusive_group()
+    transfers.add_argument("--put", nargs=2, metavar=("LOCAL", "REMOTE"), help="upload a file to Vega DATA")
+    transfers.add_argument("--get", nargs=2, metavar=("REMOTE", "LOCAL"), help="download a file from Vega DATA")
     args = parser.parse_args()
+    if (args.put or args.get) and (not args.tls or args.command):
+        parser.error("file transfers require TLS and no shell command")
     try:
         if args.keychain:
             result = subprocess.run(
@@ -264,12 +359,21 @@ def main():
             if console.pop() != b"PONG":
                 raise ValueError("Vega authentication failed")
             print("Vega authenticated.")
+            if args.put or args.get:
+                count = upload(console, *args.put) if args.put else download(console, *args.get)
+                print(f"Transferred {count} bytes.")
+                return 0
             if args.command:
                 return 0 if console.run(" ".join(args.command)) else 1
             print("Vega remote console. Type exit to disconnect; Ctrl-] exits a running session.")
             while True:
                 cmd = input("vega> ").strip()
                 if cmd.lower() == "exit":
+                    if args.tls:
+                        try:
+                            console.send("QUIT")
+                        except (OSError, EOFError):
+                            pass
                     return 0
                 if cmd and not console.run(cmd):
                     return 1

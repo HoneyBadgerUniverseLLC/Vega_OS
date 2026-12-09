@@ -16,6 +16,7 @@
 #include "freertos/task.h"
 #include <cstdio>
 #include <cstring>
+#include <strings.h>
 #include <dirent.h>
 
 static fabgl::VGA16Controller display;
@@ -140,6 +141,7 @@ extern "C" void app_main() {
     char banner[64]{};
     vega::memory_log("app entry");
     sd_ok=mount_system_card();
+    remote_storage_ready(sd_ok);
     vega::memory_log("SD mount");
     bool banner_ok=sd_ok&&read_boot_banner(banner,sizeof(banner));
     ps2.begin(fabgl::PS2Preset::KeyboardPort0);
@@ -179,7 +181,11 @@ extern "C" void app_main() {
             if(c==13||c==10) {
                 out("\r\n");
                 if(overflow) out("Command too long.\r\n");
-                else { line[n]=0; remote_begin(false);execute(line);remote_finish(); }
+                else {
+                    line[n]=0;
+                    if(remote_transfer_busy()&&strcasecmp(line,"REMOTE OFF")!=0)out("Remote transfer active; REMOTE OFF cancels.\r\n");
+                    else {remote_begin(false);execute(line);remote_finish();}
+                }
                 n=0; overflow=false;
                 prompt();
             } else if(c==8||c==127) {
