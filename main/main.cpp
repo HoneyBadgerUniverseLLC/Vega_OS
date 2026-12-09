@@ -23,6 +23,7 @@ static bool sd_ok=false;
 static constexpr unsigned splash_hold_ms=5000;
 static vega::UnixShell unix_shell("/sd/VEGA");
 void show_splash(fabgl::VGA16Controller&, bool);
+void show_boot_header(fabgl::VGA16Controller&, fabgl::Terminal&);
 void play_startup_chime();
 void run_tesseragrid(fabgl::VGA16Controller&,fabgl::Terminal&);
 static void out(const char* s) { term.write(s); }
@@ -86,7 +87,7 @@ static void execute(char* line) {
     if(unix_shell.run(line,sd_ok,shell_out,nullptr,shell_yield))return;
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
     if(run_native_app(line,sd_ok,display,term)) return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  CHIME\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | OFF\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) connect_prompt(false);
@@ -96,14 +97,14 @@ static void execute(char* line) {
     else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio: startup chime (experimental). Mouse and Bluetooth: not enabled.\r\n");}
     else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-dev | ESP32 | Honey Badger Universe LLC\r\n");
     else if(!strcmp(line,"CHIME")) play_startup_chime();
+    else if(!strcmp(line,"HEADER")) show_boot_header(display,term);
     else if(!strcmp(line,"SPLASH")) {
         term.enableCursor(false);
         vTaskDelay(pdMS_TO_TICKS(100));
         show_splash(display,sd_ok);
         play_startup_chime();
         vTaskDelay(pdMS_TO_TICKS(splash_hold_ms));
-        out("\x1b[40;92m\x1b[2J\x1b[H");
-        term.enableCursor(true);
+        show_boot_header(display,term);
     }
     else if(!strcmp(line,"PSRAM")) psram_report(out);
     else if(!strcmp(line,"PSRAM TEST")) psram_test(out);
@@ -133,9 +134,7 @@ extern "C" void app_main() {
     vTaskDelay(pdMS_TO_TICKS(splash_hold_ms));
     term.begin(&display);
     term.connectLocally();
-    term.enableCursor(true);
-    out("\x1b[40;92m\x1b[2J\x1b[H");
-    out("HONEY BADGER UNIVERSE LLC\r\nVega/OS 0.1.0-dev\r\n");
+    show_boot_header(display,term);
     out(banner_ok?banner:"Internal boot");
     out("\r\n");
     print_info();

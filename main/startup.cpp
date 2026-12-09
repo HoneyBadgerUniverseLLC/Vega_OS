@@ -74,6 +74,52 @@ void show_splash(fabgl::VGA16Controller& display,bool sd_ok) {
     cv.waitCompletion(false);
 }
 
+
+// Draw into reserved terminal rows after the terminal has finished clearing.
+// This is a boot banner, not a pinned status bar: normal terminal scrolling
+// and full-screen applications may replace it.
+void show_boot_header(fabgl::VGA16Controller& display, fabgl::Terminal& term) {
+    fabgl::Canvas cv(&display);
+    term.enableCursor(false);
+    term.write("\x1b[40;92m\x1b[2J\x1b[H");
+    const int rows=term.getRows();
+    const int height=cv.getHeight(), width=cv.getWidth();
+    if(rows<10||height<160||width<400) {
+        term.write("HONEY BADGER UNIVERSE LLC\r\nVega/OS 0.1.0-dev\r\n");
+        term.enableCursor(true);
+        return;
+    }
+    constexpr int header_height=64;
+    const int row_height=height/rows;
+    const int reserve=(header_height+row_height-1)/row_height+1;
+    for(int i=0;i<reserve;++i)term.write("\r\n");
+    term.flush(false);
+    cv.selectFont(&fabgl::FONT_8x16);
+    rect(cv,8,6,56,44,C::Cyan);
+    rect(cv,10,8,52,40,C::Blue);
+    for(int r=0;r<12;++r)for(int c=0;c<16;++c){
+        char p=badger[r][c];
+        if(p!=' ')rect(cv,12+c*3,10+r*3,3,3,p=='W'?C::BrightWhite:C::Black);
+    }
+    for(int i=0;i<7;++i)for(int r=0;r<7;++r)for(int c=0;c<5;++c)
+        if(wordmark[i][r]&(1<<(4-c))){
+            rect(cv,80+(i*6+c)*3+1,9+r*3+1,3,3,C::Blue);
+            rect(cv,80+(i*6+c)*3,9+r*3,3,3,C::BrightWhite);
+        }
+    cv.setPenColor(C::BrightYellow);
+    cv.drawText(80,34,"HONEY BADGER UNIVERSE LLC");
+    if(width>=600){
+        cv.setPenColor(C::Cyan);
+        cv.drawText(width-112,12,"0.1.0-dev");
+        cv.drawText(width-112,32,"ESP32 / VGA");
+    }
+    cv.setPenColor(C::Cyan);
+    cv.drawRectangle(8,57,width-9,58);
+    cv.waitCompletion(false);
+    term.enableCursor(true);
+    ESP_LOGI("vega","Compact boot header drawn");
+}
+
 void play_startup_chime() {
     // Original three-tone rising chord with a soft stepped decay.
     // VGA32 uses the onboard DAC on GPIO25; no external pin changes.

@@ -34,3 +34,7 @@ Host tests passed for path navigation, text commands, copy/move/remove, no-overw
 ## Splash timing — 2026-12-09
 
 The user reported the graphical startup screen was visible only briefly on the physical monitor. Increased the post-chime display hold from 750 ms to 5000 ms at boot and in SPLASH. Physical verification pending.
+
+## Compact boot header — 2026-12-09
+
+Added a smaller version of the startup artwork above the normal shell, with a pixel-art badger, Vega wordmark, LLC branding and a divider. HEADER redraws the compact banner; SPLASH returns to it. Normal scrolling and clear commands remain unchanged. Firmware build and physical verification pending.
