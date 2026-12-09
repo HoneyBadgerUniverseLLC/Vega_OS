@@ -53,12 +53,19 @@ The Mac remote console uses persistent TLS pairing and shares the physical foreg
 
 ## Two-board lab
 
-When a second VGA32 is available, designate the current board VEGA-01
-and the second VEGA-02. Keep one known-good firmware installation while
-qualifying changes on the other. Verify each board's revision, flash,
-PSRAM, MAC address and USB port independently; do not assume identical
-hardware or copy its NVS credentials. Use separate Keychain pairing
-entries and explicit host/USB-port overrides. Test reconnect, interrupted
-transfers, simultaneous independent sessions and application behavior
-before exploring authenticated Vega-to-Vega file exchange and HB Link.
-The second board has not yet been located or qualified.
+Vega I (VEGA-01) is the known-good everyday system. Vega II (VEGA-02)
+is the diagnostic, prototyping and hardware qualification system. Both
+boards have been located and were purchased in the same order. Verify
+Vega II's revision, flash, PSRAM, MAC address and USB port independently
+before flashing. Keep separate SD cards, network identities and pairing
+credentials. Qualify experimental changes on Vega II before promoting
+them to Vega I. The second board has not yet been qualified.
+
+## Vega/OS Deluxe (future research)
+
+Keep standard Vega/OS standalone. Deluxe is a future optional
+multi-node extension, not a separate operating system under active
+development. Explore authenticated inter-node services, distributed
+workloads and HB Link only after the standalone system is mature.
+Each board retains its own memory and storage; no shared-memory
+architecture is implied.
