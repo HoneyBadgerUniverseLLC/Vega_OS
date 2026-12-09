@@ -7,6 +7,7 @@ bool remote_take_command(char*,unsigned);
 void remote_begin(bool remote=true);
 void remote_finish();
 void remote_poll();
+void remote_boot();
 void remote_emit(const char*);
 void remote_emit_char(char);
 int remote_key(fabgl::Terminal&); // -1 when neither keyboard has input

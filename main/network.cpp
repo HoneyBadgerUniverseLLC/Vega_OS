@@ -176,12 +176,12 @@ void wifi_connect(VegaOutput out,const char* ssid,const char* password,bool lega
     wipe(&saved,sizeof saved);
 }
 
-bool wifi_remote_address(uint32_t& ip,uint32_t& mask) {
+bool wifi_remote_address(uint32_t& ip,uint32_t& mask,uint8_t* ssid) {
     if(!started||!sta)return false;
     wifi_ap_record_t ap{};
     if(esp_wifi_sta_get_ap_info(&ap)!=ESP_OK)return false;
     if(ap.authmode!=WIFI_AUTH_WPA2_PSK&&ap.authmode!=WIFI_AUTH_WPA3_PSK&&ap.authmode!=WIFI_AUTH_WPA2_WPA3_PSK)return false;
     esp_netif_ip_info_t info{};
     if(esp_netif_get_ip_info(sta,&info)!=ESP_OK||!info.ip.addr||!info.netmask.addr)return false;
-    ip=info.ip.addr;mask=info.netmask.addr;return true;
+    ip=info.ip.addr;mask=info.netmask.addr;if(ssid)memcpy(ssid,ap.ssid,32);return true;
 }

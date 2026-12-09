@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "remote.hpp"
+#include "remote_tls.hpp"
+#include "nvs.h"
 #include "memory.hpp"
 #include "esp_random.h"
 #include "esp_timer.h"
@@ -23,7 +25,23 @@ unsigned used=0,output_used=0,key_read=0,key_write=0;
 uint64_t sequence=0;
 unsigned char keys[32]{};
 bool active=false,remote_job=false,authenticated=false;
-int64_t last_input=0,last_address_check=0,last_frame=0;
+int64_t last_input=0,last_address_check=0,last_frame=0,last_retry=0;
+struct Pairing { uint8_t version,enabled,ssid[32],credential[32]; };
+Pairing pairing{};
+bool tls_ready=false;
+void quiet(const char*) {}
+bool save_pairing(const Pairing& value){
+    nvs_handle_t h;if(nvs_open("vega_remote",NVS_READWRITE,&h)!=ESP_OK)return false;
+    auto e=nvs_set_blob(h,"pair",&value,sizeof value);
+    if(e==ESP_OK)e=nvs_commit(h);
+    nvs_close(h);return e==ESP_OK;
+}
+bool erase_pairing(){
+    nvs_handle_t h;if(nvs_open("vega_remote",NVS_READWRITE,&h)!=ESP_OK)return false;
+    auto e=nvs_erase_key(h,"pair");if(e==ESP_ERR_NVS_NOT_FOUND)e=ESP_OK;
+    if(e==ESP_OK)e=nvs_commit(h);
+    nvs_close(h);return e==ESP_OK;
+}
 void wipe(void* p,size_t n){auto* v=static_cast<volatile unsigned char*>(p);while(n--)*v++=0;}
 void hex(char* out,const unsigned char* in,size_t n){
     const char* digits="0123456789abcdef";
@@ -34,21 +52,22 @@ bool unhex(unsigned char* out,const char* in,size_t n){
     for(size_t i=0;i<n;++i){int a=nibble(in[2*i]),b=nibble(in[2*i+1]);if(a<0||b<0)return false;out[i]=static_cast<unsigned char>(a*16+b);}return true;
 }
 void disconnect(){
+    tls_disconnect();tls_ready=false;
     if(peer>=0)close(peer);
     peer=-1;authenticated=false;used=output_used=key_read=key_write=0;sequence=0;pending[0]=0;nonce[0]=0;
 }
 void stop(){
     disconnect();if(listener>=0)close(listener);listener=-1;
+    tls_shutdown();
     if(key){psa_destroy_key(key);key=0;}
     bound_ip=mask=0;
 }
 bool nonblocking(int fd){int flags=fcntl(fd,F_GETFL,0);return flags>=0&&fcntl(fd,F_SETFL,flags|O_NONBLOCK)==0;}
 bool send_text(const char* s){
-    if(peer<0)return false;
+    if(peer<0||!tls_ready)return false;
     size_t n=strlen(s);
     // Never block the foreground VGA task on a slow client.
-    ssize_t r=send(peer,s,n,0);
-    if(r<0||size_t(r)!=n){disconnect();return false;}return true;
+    if(!tls_write(s,n)){disconnect();return false;}return true;
 }
 void flush(){
     if(!output_used)return;
@@ -81,45 +100,87 @@ void receive_line(){
     }
     send_text("ERR request\n");
 }
-}
-bool remote_command(const char* line,VegaOutput out){
-    if(strcmp(line,"REMOTE")&&strcmp(line,"REMOTE ON")&&strcmp(line,"REMOTE OFF"))return false;
-    if(!strcmp(line,"REMOTE OFF")){stop();out("Remote service off.\r\n");return true;}
-    if(!strcmp(line,"REMOTE")){
-        out(listener>=0?"Remote on, TCP 4627. REMOTE OFF stops it.\r\n":"Remote off. REMOTE ON enables a session key.\r\n");return true;
+bool start_listener(VegaOutput out){
+    if(listener>=0)return true;
+    uint32_t ip=0,netmask=0;uint8_t ssid[32]{};
+    if(pairing.version!=1||!pairing.enabled||!wifi_remote_address(ip,netmask,ssid)||memcmp(ssid,pairing.ssid,32)){
+        out("Remote: connect to paired WPA2/WPA3 network.\r\n");return false;
     }
-    stop();
-    uint32_t ip=0,netmask=0;
-    if(!wifi_remote_address(ip,netmask)){out("Remote requires associated WPA2/WPA3 Wi-Fi and IPv4.\r\n");return true;}
-    if(vega::memory_stats().internal_free<12288){out("Remote: insufficient internal heap (12 KiB minimum).\r\n");return true;}
-    unsigned char secret[32];esp_fill_random(secret,sizeof secret);
+    if(vega::memory_stats().internal_free<12288){out("Remote: insufficient internal heap.\r\n");return false;}
+    if(psa_crypto_init()!=PSA_SUCCESS){out("Remote: crypto setup failed.\r\n");return false;}
     auto attributes=psa_key_attributes_init();
     psa_set_key_type(&attributes,PSA_KEY_TYPE_HMAC);
     psa_set_key_bits(&attributes,256);
     psa_set_key_usage_flags(&attributes,PSA_KEY_USAGE_VERIFY_MESSAGE);
     psa_set_key_algorithm(&attributes,PSA_ALG_HMAC(PSA_ALG_SHA_256));
-    auto result=psa_crypto_init();
-    if(result==PSA_SUCCESS)result=psa_import_key(&attributes,secret,sizeof secret,&key);
+    auto result=psa_import_key(&attributes,pairing.credential,sizeof pairing.credential,&key);
     psa_reset_key_attributes(&attributes);
-    if(result!=PSA_SUCCESS){wipe(secret,sizeof secret);stop();out("Remote: authentication setup failed.\r\n");return true;}
+    if(result!=PSA_SUCCESS||!tls_configure(pairing.credential,sizeof pairing.credential)){
+        stop();out("Remote: TLS/authentication setup failed.\r\n");return false;
+    }
     listener=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
+    int reuse=1;
+    if(listener>=0)setsockopt(listener,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof reuse);
     sockaddr_in addr{};addr.sin_family=AF_INET;addr.sin_port=htons(PORT);addr.sin_addr.s_addr=ip;
     if(listener<0||!nonblocking(listener)||bind(listener,reinterpret_cast<sockaddr*>(&addr),sizeof addr)<0||listen(listener,1)<0){
-        wipe(secret,sizeof secret);stop();out("Remote: socket setup failed.\r\n");return true;
+        int error=errno;stop();char text[80];snprintf(text,sizeof text,"Remote socket setup failed (errno %d).\r\n",error);out(text);return false;
     }
     bound_ip=ip;mask=netmask;last_address_check=0;
-    char text[65];hex(text,secret,sizeof secret);wipe(secret,sizeof secret);
-    out("Remote enabled on local subnet, TCP 4627. Session key:\r\n");out(text);out("\r\n");
-    wipe(text,sizeof text);
-    out("Enter this key on Mac. REMOTE OFF or reboot revokes it.\r\n");
-    return true;
+    out("Remote TLS service on, TCP 4627.\r\n");return true;
+}
+void show_pairing_key(VegaOutput out){
+    char text[65];hex(text,pairing.credential,sizeof pairing.credential);
+    out("Pairing key (physical console only):\r\n");out(text);out("\r\n");wipe(text,sizeof text);
+}
+}
+void remote_boot(){
+    nvs_handle_t h;if(nvs_open("vega_remote",NVS_READONLY,&h)!=ESP_OK)return;
+    size_t len=sizeof pairing;auto e=nvs_get_blob(h,"pair",&pairing,&len);nvs_close(h);
+    if(e!=ESP_OK||len!=sizeof pairing||pairing.version!=1||pairing.enabled>1||!pairing.ssid[0])wipe(&pairing,sizeof pairing);
+}
+bool remote_command(const char* line,VegaOutput out){
+    if(strcmp(line,"REMOTE")&&strncmp(line,"REMOTE ",7))return false;
+    if(!strcmp(line,"REMOTE")){
+        out(listener>=0?"Remote TLS on.\r\n":pairing.version==1?"Remote paired, listener off.\r\n":"Remote unpaired.\r\n");
+        out("REMOTE PAIR | ON | OFF | KEY | FORGET\r\n");return true;
+    }
+    if(!strcmp(line,"REMOTE OFF")){
+        stop();
+        if(pairing.version==1){pairing.enabled=0;if(!save_pairing(pairing))out("Could not persist disabled state.\r\n");}
+        out("Remote off. Pairing retained.\r\n");return true;
+    }
+    if(!strcmp(line,"REMOTE FORGET")){
+        stop();wipe(&pairing,sizeof pairing);
+        out(erase_pairing()?"Pairing revoked.\r\n":"Pairing erase failed; check NVS before reboot.\r\n");return true;
+    }
+    if(!strcmp(line,"REMOTE KEY")){
+        if(pairing.version==1)show_pairing_key(out);else out("Not paired. Use REMOTE PAIR.\r\n");return true;
+    }
+    if(!strcmp(line,"REMOTE PAIR")){
+        Pairing next{};uint32_t ip=0,netmask=0;
+        if(!wifi_remote_address(ip,netmask,next.ssid)){out("Pair on a trusted WPA2/WPA3 network.\r\n");return true;}
+        next.version=1;next.enabled=1;esp_fill_random(next.credential,sizeof next.credential);
+        if(!save_pairing(next)){wipe(&next,sizeof next);out("Pairing not saved.\r\n");return true;}
+        stop();pairing=next;wipe(&next,sizeof next);show_pairing_key(out);start_listener(out);return true;
+    }
+    if(!strcmp(line,"REMOTE ON")){
+        if(pairing.version!=1){out("Use REMOTE PAIR once to create a persistent key.\r\n");return true;}
+        uint32_t ip=0,netmask=0;uint8_t ssid[32]{};
+        if(!wifi_remote_address(ip,netmask,ssid)||memcmp(ssid,pairing.ssid,32)){out("Connect to the paired network first.\r\n");return true;}
+        if(!pairing.enabled){pairing.enabled=1;if(!save_pairing(pairing)){pairing.enabled=0;out("Could not save enabled state.\r\n");return true;}}
+        start_listener(out);return true;
+    }
+    out("REMOTE PAIR | ON | OFF | KEY | FORGET\r\n");return true;
 }
 void remote_poll(){
-    if(listener<0)return;
     auto now=esp_timer_get_time();
+    if(listener<0){
+        if(!remote_job&&pairing.version==1&&pairing.enabled&&now-last_retry>=5000000){last_retry=now;start_listener(quiet);}
+        return;
+    }
     if(now-last_address_check>=1000000){
-        last_address_check=now;uint32_t ip=0,netmask=0;
-        if(!wifi_remote_address(ip,netmask)||ip!=bound_ip||netmask!=mask){stop();return;}
+        last_address_check=now;uint32_t ip=0,netmask=0;uint8_t ssid[32]{};
+        if(!wifi_remote_address(ip,netmask,ssid)||ip!=bound_ip||netmask!=mask||memcmp(ssid,pairing.ssid,32)){stop();return;}
     }
     if(peer>=0&&!authenticated&&now-last_input>=10000000)disconnect();
     if(peer<0){
@@ -129,15 +190,24 @@ void remote_poll(){
         int fd=accept(listener,reinterpret_cast<sockaddr*>(&from),&len);
         if(fd<0)return;
         if((from.sin_addr.s_addr&mask)!=(bound_ip&mask)||!nonblocking(fd)){close(fd);return;}
-        peer=fd;last_input=now;unsigned char random[16];esp_fill_random(random,sizeof random);hex(nonce,random,sizeof random);
-        char greeting[48];snprintf(greeting,sizeof greeting,"VEGA1 %s\n",nonce);send_text(greeting);
+        peer=fd;last_input=now;
+        if(!tls_accept(peer)){disconnect();return;}
+    }
+    if(!tls_ready){
+        int rc=tls_handshake();
+        if(rc==0)return;
+        if(rc<0){disconnect();return;}
+        tls_ready=true;last_input=now;
+        unsigned char random[16];esp_fill_random(random,sizeof random);hex(nonce,random,sizeof random);
+        char greeting[48];snprintf(greeting,sizeof greeting,"VEGA1 %s\n",nonce);
+        if(!send_text(greeting))return;
     }
     flush();
     // Limit work per tick, including an attacker sending a continuous stream.
     for(unsigned i=0;i<384&&peer>=0;++i){
-        unsigned char c=0;ssize_t n=recv(peer,&c,1,0);
-        if(n==0){disconnect();break;}
-        if(n<0){if(errno!=EAGAIN&&errno!=EWOULDBLOCK)disconnect();break;}
+        unsigned char c=0;int n=tls_read(&c,1);
+        if(n==0)break;
+        if(n<0){disconnect();break;}
         if(c=='\n'){receive_line();used=0;}
         else if(c<32||c>126||used+1>=sizeof input){disconnect();break;}
         else input[used++]=char(c);

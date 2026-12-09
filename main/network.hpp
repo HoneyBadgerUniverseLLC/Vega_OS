@@ -12,4 +12,4 @@ void wifi_on(VegaOutput);
 void wifi_forget(VegaOutput);
 void wifi_poll();
 
-bool wifi_remote_address(uint32_t& ip,uint32_t& mask);
+bool wifi_remote_address(uint32_t& ip,uint32_t& mask,uint8_t* ssid=nullptr);

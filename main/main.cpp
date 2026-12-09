@@ -160,6 +160,7 @@ extern "C" void app_main() {
     out(vega::memory_stats().external_total?"ready\r\n":"unavailable\r\n");
     out(sd_ok?"SD: ready\r\n":"SD: unavailable\r\n");
     wifi_boot();
+    remote_boot();
     out("Type HELP or man for commands.\r\n\r\n");
     prompt();
     vega::memory_log("shell ready");
