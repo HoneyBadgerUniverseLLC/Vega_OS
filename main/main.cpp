@@ -59,7 +59,7 @@ static bool prompt_line(const char* label,char* buf,unsigned cap,bool hidden) {
         int c=term.read();last=xTaskGetTickCount();
         if(c==27){out("\r\nCancelled.\r\n");return false;}
         if(c==13||c==10){buf[n]=0;out("\r\n");if(overflow)out("Input too long.\r\n");return !overflow;}
-        if(c==8||c==127){if(n&&!overflow){--n;buf[n]=0;if(!hidden)out("\\b\\x1b[K");}continue;}
+        if(c==8||c==127){if(n&&!overflow){--n;buf[n]=0;if(!hidden)out("\b\x1b[K");}continue;}
         if(c>=32&&c<=126){if(n+1<cap&&!overflow){buf[n++]=char(c);if(!hidden)term.write(char(c));}else overflow=true;}
     }
     out("\r\nInput timed out.\r\n");return false;
