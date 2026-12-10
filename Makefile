@@ -1,6 +1,12 @@
 CXX ?= c++
-.PHONY: test
-test:
+SWIFTC ?= swiftc
+.PHONY: test keychain-store
+keychain-store: .host-build/vega-keychain-store
+.host-build/vega-keychain-store: tools/vega_keychain_store.swift
+	mkdir -p .host-build
+	$(SWIFTC) -O tools/vega_keychain_store.swift -o .host-build/vega-keychain-store
+
+test: keychain-store
 	mkdir -p .host-build
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/protocol.cpp tests/protocol_test.cpp -o .host-build/protocol_test
 	.host-build/protocol_test
