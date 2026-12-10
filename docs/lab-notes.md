@@ -147,3 +147,11 @@ CLS uses the same theme-aware clear. Actual board behavior is not yet tested.
 
 Host regression suite passed, including sixteen-ink remote preview.
 ESP-IDF firmware build and physical validation remain pending.
+
+
+### PS/2 mouse and Bluetooth lab
+Added dual PS/2 initialization, mouse presence reporting, bounded pointer
+coordinates, desktop click selection and Paint pointer drawing. Optional
+NimBLE profile provides local-only opt-in passive discovery with a
+provisional heap guard, not paired HID or Classic support. Host tests
+cover pointer bounds and hit testing; firmware and hardware checks pending.

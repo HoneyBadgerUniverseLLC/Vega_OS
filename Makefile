@@ -32,3 +32,6 @@ test: keychain-store
 
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Imain tests/graphics_layout_test.cpp -o .host-build/graphics_layout_test
 	.host-build/graphics_layout_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Imain tests/pointer_test.cpp -o .host-build/pointer_test
+	.host-build/pointer_test

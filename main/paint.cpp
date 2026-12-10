@@ -4,6 +4,7 @@
 #include "console_theme.hpp"
 #include "memory.hpp"
 #include "graphics_layout.hpp"
+#include "mouse_input.hpp"
 #include <cstdio>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -43,8 +44,24 @@ void run_paint(vega::Display& display,fabgl::Terminal& term){
         char b[2]={"0123456789ABCDEF"[i],0};c.drawText(px+17,py,b);
     }
     cell(c,layout,x,y,pixels[0],true);c.waitCompletion(false);
+    { vega::MouseSession mouse(display,c.getWidth(),c.getHeight());
     for(;;){
         remote_frame("PAINT",pixels,W*H,unsigned(x),unsigned(y));
+        if(mouse.poll()){
+            const auto& p=mouse.pointer;
+            int gx=p.x-layout.left,gy=p.y-layout.top;
+            if(gx>=0&&gy>=0&&gx<W*layout.cell&&gy<H*layout.cell){
+                int ox=x,oy=y;x=gx/layout.cell;y=gy/layout.cell;
+                if(p.left)pixels[y*W+x]=ink;
+                cell(c,layout,ox,oy,pixels[oy*W+ox],false);
+                cell(c,layout,x,y,pixels[y*W+x],true);
+            }else if(p.pressed){
+                int px=p.x-layout.palette,py=p.y-layout.top;
+                if(px>=0&&px<64&&py>=0&&py<144&&px%32<15&&py%18<14)
+                    ink=uint8_t((px/32)*8+py/18);
+            }
+            c.waitCompletion(false);
+        }
         int k=remote_key(term);if(k<0){vTaskDelay(pdMS_TO_TICKS(10));continue;}
         if(k>='a'&&k<='z')k-=32;
         if(k=='Q'||k==27)break;
@@ -69,5 +86,6 @@ void run_paint(vega::Display& display,fabgl::Terminal& term){
         c.setBrushColor(colors[ink]);c.fillRectangle(layout.palette+36,layout.top+148,layout.palette+56,layout.top+163);
         c.waitCompletion(false);
     }
+    } // hide pointer before returning to the terminal
     c.waitCompletion(false);theme_clear(term);term.enableCursor(true);
 }

@@ -3,6 +3,7 @@
 #include "console_theme.hpp"
 #include "memory.hpp"
 #include "graphics_layout.hpp"
+#include "mouse_input.hpp"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -53,7 +54,15 @@ const char* run_burrows(vega::Display& display,fabgl::Terminal& term,bool sd){
     if(!layout.valid()){term.write("Burrows: drawable viewport too small.\r\n");return nullptr;}
     term.enableCursor(false);vTaskDelay(pdMS_TO_TICKS(100));
     int selected=0;draw(c,layout,selected,sd);const char* result=nullptr;
+    { vega::MouseSession mouse(display,c.getWidth(),c.getHeight());
     for(;;){
+        if(mouse.poll()){
+            int tile=vega::tile_at(mouse.pointer.x,mouse.pointer.y,layout.tile_width,layout.tile_height);
+            if(tile>=0){
+                if(tile!=selected){selected=tile;draw(c,layout,selected,sd);}
+                if(mouse.pointer.pressed){result=apps[tile].command;break;}
+            }
+        }
         if(!term.available()){vTaskDelay(pdMS_TO_TICKS(10));continue;}
         int k=term.read();if(k>='a'&&k<='z')k-=32;
         if(k==27||k=='Q')break;
@@ -66,5 +75,6 @@ const char* run_burrows(vega::Display& display,fabgl::Terminal& term,bool sd){
         else if(k=='S')selected=(selected+2)%count;
         if(previous!=selected)draw(c,layout,selected,sd);
     }
+    } // hide pointer before returning to the terminal
     c.waitCompletion(false);theme_clear(term);term.enableCursor(true);return result;
 }
