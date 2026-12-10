@@ -1,5 +1,15 @@
 CXX ?= c++
+SWIFTC ?= swiftc
+HOST_OS := $(shell uname -s)
 .PHONY: test
+ifeq ($(HOST_OS),Darwin)
+.PHONY: keychain-store
+keychain-store: .host-build/vega-keychain-store
+.host-build/vega-keychain-store: tools/vega_keychain_store.swift
+	mkdir -p .host-build
+	$(SWIFTC) -O tools/vega_keychain_store.swift -o $@
+test: keychain-store
+endif
 test:
 	mkdir -p .host-build
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/protocol.cpp tests/protocol_test.cpp -o .host-build/protocol_test
