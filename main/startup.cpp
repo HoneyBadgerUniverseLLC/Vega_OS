@@ -71,7 +71,7 @@ void show_splash(fabgl::VGA16Controller& display,bool sd_ok) {
         }
     centered(cv,h/2+30,"HONEY BADGER UNIVERSE LLC",C::BrightYellow);
     centered(cv,h/2+56,"Personal computing, rediscovered.",C::BrightWhite);
-    centered(cv,h/2+94,"0.1.0-dev   |   ESP32   |   VGA",C::Cyan);
+    centered(cv,h/2+94,"0.1.0-alpha   |   ESP32   |   VGA",C::Cyan);
     centered(cv,h/2+124,sd_ok?"SYSTEM CARD READY":"INTERNAL BOOT",C::BrightGreen);
     cv.waitCompletion(false);
 }
@@ -87,7 +87,7 @@ void show_boot_header(fabgl::VGA16Controller& display, fabgl::Terminal& term) {
     const int rows=term.getRows();
     const int height=cv.getHeight(), width=cv.getWidth();
     if(rows<10||height<160||width<400) {
-        term.write("HONEY BADGER UNIVERSE LLC\r\nVega/OS 0.1.0-dev\r\n");
+        term.write("HONEY BADGER UNIVERSE LLC\r\nVega/OS 0.1.0-alpha\r\n");
         term.enableCursor(true);
         return;
     }
@@ -113,7 +113,7 @@ void show_boot_header(fabgl::VGA16Controller& display, fabgl::Terminal& term) {
     cv.drawText(80,34,"HONEY BADGER UNIVERSE LLC");
     if(width>=600){
         cv.setPenColor(C::Cyan);
-        cv.drawText(width-112,12,"0.1.0-dev");
+        cv.drawText(width-112,12,"0.1.0-alpha");
         cv.drawText(width-112,32,"ESP32 / VGA");
     }
     cv.setPenColor(C::Cyan);

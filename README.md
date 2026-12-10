@@ -2,7 +2,7 @@
 
 A small native OS for the LILYGO TTGO VGA32 V1.4 (ESP32). I bought the board for about $15, forgot about it, and decided to see what it could do. The aim is a standalone computer with the sort of functionality we had in the late 1990s.
 
-Early development, running on the real board. VGA, PS/2 keyboard, FAT32 SD access, Wi-Fi, startup audio, native shell utilities and TesseraGrid are working. The board has 8 MiB PSRAM (4 MiB mapped, the remainder accessible through a banked window).
+Alpha candidate 0.1.0. Earlier firmware runs on the real board; this exact candidate still requires hardware qualification. VGA, PS/2 keyboard, FAT32 SD access, Wi-Fi, startup audio, native shell utilities and TesseraGrid are working. The board has 8 MiB PSRAM (4 MiB mapped, the remainder accessible through a banked window).
 
 The Mac can connect over an authenticated TLS session. USB pairing stores the credential on Vega and in macOS Keychain without typing a key; reconnecting after reboot has been tested. See [remote console](docs/remote.md) for setup and limitations. Mouse support, the Burrows desktop and application-level testing are ongoing.
 

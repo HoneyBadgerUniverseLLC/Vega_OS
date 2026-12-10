@@ -75,7 +75,7 @@ bool UnixShell::run(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield 
     if(is("pwd"))return info(cwd_);
     if(is("clear")){o.put("\x1b[2J\x1b[H");return true;}
     if(is("echo")){for(int i=1;i<n;++i){if(i>1)o.put(" ");o.safe(a[i]);}o.put("\r\n");return true;}
-    if(is("uname"))return info(n>1?"Vega/OS 0.1.0-dev ESP32 Xtensa LX6":"Vega/OS");
+    if(is("uname"))return info(n>1?"Vega/OS 0.1.0-alpha ESP32 Xtensa LX6":"Vega/OS");
     if(is("hostname")||is("whoami"))return info("vega");
     if(is("env")){o.put("HOME=/DATA\r\nSHELL=vega\r\nPWD=");return info(cwd_);}
     if(is("date")){time_t now=time(nullptr);if(now<1577836800)return msg("date: clock not set");struct tm t{};gmtime_r(&now,&t);char s[48];strftime(s,sizeof s,"%Y-%m-%d %H:%M:%S UTC",&t);return info(s);}
