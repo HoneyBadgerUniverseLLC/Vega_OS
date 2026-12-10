@@ -27,23 +27,13 @@ void* scratch(size_t size){
 #endif
 }
 
-const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq","write","append","source","status","sort","cmp","checksum","cut","tr","find","tree"};
+const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq","write","append","source","status","sort","cmp","checksum","cut","tr","find","tree","set","unset","get"};
 bool eq(const char*a,const char*b){while(*a&&*b&&tolower((unsigned char)*a)==tolower((unsigned char)*b)){++a;++b;}return !*a&&!*b;}
 bool known(const char*s){for(auto n:names)if(eq(s,n))return true;return false;}
-int split(const char*s,char*b,char**a){
-    int n=0;size_t i=0;char q=0;bool active=false;
-    for(;*s;++s){char c=*s;
-        if(!q&&(c==' '||c=='\t')){if(active){b[i++]=0;active=false;}continue;}
-        if(!active){if(n==12)return -1;a[n++]=b+i;active=true;}
-        if(c=='\\'&&q!='\''){if(!s[1])return -1;c=*++s;}
-        else if(c=='\''||c=='"'){if(!q){q=c;continue;}if(q==c){q=0;continue;}}
-        else if(!q&&strchr("|<>;&",c))return -1;
-        if(i+2>=INPUT)return -1;
-        b[i++]=c;
-    }
-    if(q)return -1;
-    if(active)b[i]=0;
-    return n;
+bool variable_name(const char* s){
+    if(!*s||strlen(s)>15||(!isalpha((unsigned char)*s)&&*s!='_'))return false;
+    for(;*s;++s)if(!isalnum((unsigned char)*s)&&*s!='_')return false;
+    return true;
 }
 bool norm(const char*cwd,const char*s,char*out){
     char b[INPUT];int n=*s=='/'?snprintf(b,sizeof b,"%s",s):snprintf(b,sizeof b,"%s/%s",cwd,s);
@@ -82,7 +72,88 @@ bool matchname(const char* pattern,const char* name){
 }
 bool countarg(const char*s,unsigned&n){n=0;if(!*s)return false;for(;*s;++s){if(*s<'0'||*s>'9'||n>100)return false;n=n*10+unsigned(*s-'0');}return n>0&&n<=100;}
 }
-bool UnixShell::run(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield yield){
+const char* UnixShell::variable(const char* name) const{
+    if(!strcmp(name,"HOME"))return "/DATA";
+    if(!strcmp(name,"SHELL"))return "vega";
+    if(!strcmp(name,"PWD"))return cwd_;
+    for(const auto& v:variables_)if(*v.name&&!strcmp(v.name,name))return v.value;
+    return nullptr;
+}
+int UnixShell::split(const char*s,char*b,char**a){
+    int n=0;size_t i=0;char q=0;bool active=false;
+    for(;*s;++s){char c=*s;
+        if(!q&&(c==' '||c=='\t')){if(active){b[i++]=0;active=false;}continue;}
+        if(!active){if(n==12)return -1;a[n++]=b+i;active=true;}
+        if(c=='\\'&&q!='\''){if(!s[1])return -1;c=*++s;}
+        else if(c=='\''||c=='"'){if(!q){q=c;continue;}if(q==c){q=0;continue;}}
+        else if(!q&&strchr("|<>;&",c))return -1;
+        else if(c=='$'&&q!='\''&&(isalpha((unsigned char)s[1])||s[1]=='_')){
+            char name[16];size_t len=0;
+            while(isalnum((unsigned char)s[1])||s[1]=='_'){
+                if(len==sizeof name-1)return -1;
+                name[len++]=*++s;
+            }
+            name[len]=0;const char* val=variable(name);
+            if(!val)continue;
+            size_t m=strlen(val);if(i+m+2>=INPUT)return -1;
+            memcpy(b+i,val,m);i+=m;continue;
+        }
+        if(i+2>=INPUT)return -1;
+        b[i++]=c;
+    }
+    if(q)return -1;
+    if(active)b[i]=0;
+    return n;
+}
+bool UnixShell::run(const char* line,bool mounted,ShellOut f,void* ctx,ShellYield yield){
+    while(*line==' '||*line=='\t')++line;
+    char first[32]={};size_t k=0;
+    while(line[k]&&line[k]!=' '&&line[k]!='\t'&&k<31){first[k]=line[k];++k;}
+    if(!known(first))return false;
+    const char* redirect=nullptr;char quote=0;
+    auto fail=[&](const char* reason){status_=1;f(ctx,reason);f(ctx,"\r\n");return true;};
+    if(strlen(line)>=INPUT)return fail("shell: command too long");
+    for(const char* at=line;*at;++at){
+        if(*at=='\\'&&quote!='\''){if(at[1])++at;continue;}
+        if(*at=='\''||*at=='"'){if(!quote)quote=*at;else if(quote==*at)quote=0;continue;}
+        if(!quote&&*at=='>'){if(redirect)return fail("redirection: one create-only > allowed");redirect=at;}
+    }
+    if(!redirect)return run_command(line,mounted,f,ctx,yield);
+    if(!mounted)return fail("SD unavailable");
+    const char* read_only[]={"echo","pwd","ls","du","cat","head","tail","wc","grep","uniq","sort","cut","tr","find","tree","stat","checksum","date","uname","hostname","whoami","env","get","which","basename","dirname","man"};
+    bool allowed=false;for(auto cmd:read_only)if(eq(first,cmd))allowed=true;
+    if(!allowed)return fail("redirection: read-only utilities only");
+    char target[INPUT];char* args[12];int n=split(redirect+1,target,args);
+    char logical[PATH],actual[192];
+    if(n!=1||!norm(cwd_,args[0],logical)||!writable(logical))return fail("redirection: requires /DATA destination");
+    int z=snprintf(actual,sizeof actual,"%s%s",root_,logical);
+    if(z<0||size_t(z)>=sizeof actual)return fail("redirection: path limit");
+    struct stat st{};
+    if(stat(actual,&st)==0||errno!=ENOENT)return fail("redirection: destination exists or unavailable");
+    constexpr size_t MAX=8192;
+    std::unique_ptr<char,decltype(&free)> storage(static_cast<char*>(scratch(MAX)),free);
+    if(!storage)return fail("redirection: insufficient memory");
+    struct Capture{char* buffer;size_t used;bool overflow;void* original;ShellYield yield;};
+    Capture capture{storage.get(),0,false,ctx,yield};
+    auto append=[](void* p,const char* str){auto& c=*static_cast<Capture*>(p);size_t len=strlen(str);if(len>8192-c.used){c.overflow=true;return;}if(!c.overflow){memcpy(c.buffer+c.used,str,len);c.used+=len;}};
+    auto tick=[](void* p){auto& c=*static_cast<Capture*>(p);if(c.yield)c.yield(c.original);};
+    char command[INPUT];size_t length=size_t(redirect-line);memcpy(command,line,length);command[length]=0;
+    if(!run_command(command,mounted,append,&capture,tick)||status_!=0||capture.overflow)
+        return fail("redirection: command failed or output limit; no file created");
+    int fd=open(actual,O_WRONLY|O_CREAT|O_EXCL,0666);
+    if(fd<0)return fail("redirection: create failed");
+    size_t count=0;
+    for(size_t i=0;i<capture.used;++i){
+        if(storage.get()[i]=='\r'&&i+1<capture.used&&storage.get()[i+1]=='\n')continue;
+        storage.get()[count++]=storage.get()[i];
+    }
+    size_t done=0;
+    while(done<count){ssize_t w=::write(fd,storage.get()+done,std::min(size_t(512),count-done));if(w<=0)break;done+=size_t(w);if(yield)yield(ctx);}
+    bool ok=close(fd)==0&&done==count;
+    if(!ok){unlink(actual);return fail("redirection: write failed");}
+    return true;
+}
+bool UnixShell::run_command(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield yield){
     Out o{f,ctx,yield};while(*line==' '||*line=='\t')++line;
     char first[32]={};size_t k=0;while(line[k]&&line[k]!=' '&&line[k]!='\t'&&k<31){first[k]=line[k];++k;}
     if(!known(first))return false;
@@ -101,7 +172,28 @@ bool UnixShell::run(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield 
     if(is("echo")){for(int i=1;i<n;++i){if(i>1)o.put(" ");o.safe(a[i]);}o.put("\r\n");return true;}
     if(is("uname"))return info(n>1?"Vega/OS 0.1.0-dev ESP32 Xtensa LX6":"Vega/OS");
     if(is("hostname")||is("whoami"))return info("vega");
-    if(is("env")){o.put("HOME=/DATA\r\nSHELL=vega\r\nPWD=");return info(cwd_);}
+    if(is("env")){
+        if(n!=1)return msg("usage: env");
+        o.put("HOME=/DATA\r\nSHELL=vega\r\nPWD=");o.line(cwd_);
+        for(const auto& v:variables_)if(*v.name){o.put(v.name);o.put("=");o.line(v.value);}
+        return true;
+    }
+    if(is("get")){
+        if(n!=2||!variable_name(a[1]))return msg("usage: get NAME");
+        const char* value=variable(a[1]);return value?info(value):msg("get: not set");
+    }
+    if(is("set")||is("unset")){
+        bool set=is("set");
+        if(n!=(set?3:2)||!variable_name(a[1]))return msg("usage: set NAME value / unset NAME");
+        if(!strcmp(a[1],"HOME")||!strcmp(a[1],"SHELL")||!strcmp(a[1],"PWD"))return msg("read-only variable");
+        Variable* slot=nullptr;Variable* empty=nullptr;
+        for(auto& v:variables_){if(!*v.name&&!empty)empty=&v;if(*v.name&&!strcmp(v.name,a[1]))slot=&v;}
+        if(!set){if(slot)*slot=Variable{};return true;}
+        if(strlen(a[2])>=sizeof variables_[0].value)return msg("set: value limit 63 bytes");
+        if(!slot)slot=empty;
+        if(!slot)return msg("set: variable table full");
+        strcpy(slot->name,a[1]);strcpy(slot->value,a[2]);return true;
+    }
     if(is("date")){time_t now=time(nullptr);if(now<1577836800)return msg("date: clock not set");struct tm t{};gmtime_r(&now,&t);char s[48];strftime(s,sizeof s,"%Y-%m-%d %H:%M:%S UTC",&t);return info(s);}
     if(is("which"))return n==2&&known(a[1])?info("Vega shell builtin"):msg("which: not found");
     if(is("man")){o.put("Native Vega utilities (not GNU):\r\n");for(auto s:names){o.put(s);o.put(" ");}o.put("\r\nPaths: /DATA writable; /SYSTEM and /BASIC read-only.\r\nls [-l] [path]; head/tail [-n N] file; grep text file\r\ncp/mv src dst (no overwrite); rm -f file (no recursion).\r\nwrite file text; append file text; source file; status\r\n");return true;}
