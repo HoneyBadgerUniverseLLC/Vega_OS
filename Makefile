@@ -23,3 +23,6 @@ test:
 
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/reversi.cpp tests/reversi_test.cpp -o .host-build/reversi_test
 	.host-build/reversi_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude tests/life_stripe_test.cpp -o .host-build/life_stripe_test
+	.host-build/life_stripe_test
