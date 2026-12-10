@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "fabgl.h"
+#include "video_profile.hpp"
 #include "reversi.hpp"
 #include "console_theme.hpp"
 #include "freertos/FreeRTOS.h"
@@ -27,7 +27,7 @@ void render(fabgl::Canvas& c,const vega::Reversi& game,int sx,int sy,const char*
     c.waitCompletion(false);
 }
 }
-void run_reversi(fabgl::VGA16Controller& display,fabgl::Terminal& term){
+void run_reversi(vega::Display& display,fabgl::Terminal& term){
     fabgl::Canvas c(&display);if(c.getWidth()<640||c.getHeight()<480){term.write("Reversi needs 640x480.\r\n");return;}
     term.enableCursor(false);vTaskDelay(pdMS_TO_TICKS(100));vega::Reversi game;int x=3,y=2;render(c,game,x,y,"");
     for(;;){

@@ -16,6 +16,6 @@ struct DesktopLayout {
     bool valid() const {return width>=320&&height>=180&&tile_height>=20;}
 };
 inline DesktopLayout desktop_layout(int w,int h) {
-    return {w,h,(w-24)/2,(h-94)/3};
+    return {w,h,(w-24)/2,(h-96)/3};
 }
 }

@@ -199,12 +199,12 @@ class Console:
                 rows.append("".join(row))
             heading = f"TesseraGrid  GEN {int(gen)}  POP {int(pop)}  | Q exits"
         elif kind == b"PAINT" and len(data) == 768:
-            palette = [40, 44, 42, 46, 41, 45, 43, 47]
-            if any(v > 7 for v in data):
+            palette = [40, 44, 42, 46, 41, 45, 103, 107, 43, 47, 100, 101, 102, 104, 105, 106]
+            if any(v > 15 for v in data):
                 return
             for j in range(24):
                 rows.append("".join(f"\x1b[{palette[data[j*32+i]]}m" + ("[]" if (i,j)==(x,y) else "  ") for i in range(32)) + "\x1b[0m")
-            heading = "Vega Paint | WASD, Space, 0-7, C, Q"
+            heading = "Vega Paint | WASD, Space, 0-9, [ ], C, Q"
         else:
             return
         sys.stdout.write("\x1b[H\x1b[2J" + heading + "\r\n" + "\r\n".join(rows) + "\r\n")

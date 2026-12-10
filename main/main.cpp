@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "fabgl.h"
+#include "video_profile.hpp"
 #include "storage.hpp"
 #include "network.hpp"
 #include "net_tools.hpp"
@@ -24,17 +24,17 @@
 #include <strings.h>
 #include <dirent.h>
 
-static fabgl::VGA16Controller display;
+static vega::Display display;
 static fabgl::Terminal term;
 static fabgl::PS2Controller ps2;
 static bool sd_ok=false;
 // Give the VGA monitor time to synchronize and the user time to see the logo.
 static constexpr unsigned splash_hold_ms=5000;
 static vega::UnixShell unix_shell("/sd/VEGA");
-void show_splash(fabgl::VGA16Controller&, bool);
-void show_boot_header(fabgl::VGA16Controller&, fabgl::Terminal&);
+void show_splash(vega::Display&, bool);
+void show_boot_header(vega::Display&, fabgl::Terminal&);
 void play_startup_chime();
-void run_tesseragrid(fabgl::VGA16Controller&,fabgl::Terminal&);
+void run_tesseragrid(vega::Display&,fabgl::Terminal&);
 static void out(const char* s) { term.write(s); remote_emit(s); }
 static void shell_out(void*,const char* s){out(s);}
 static void shell_yield(void*){remote_poll();vTaskDelay(1);}
@@ -48,8 +48,8 @@ static void prompt(){
 static void print_info() {
     vega::memory_report(out);
     fabgl::Canvas canvas(&display);
-    char video[96];
-    snprintf(video,sizeof video,"VGA signal: %dx%d | drawable: %dx%d\r\n",display.getScreenWidth(),display.getScreenHeight(),canvas.getWidth(),canvas.getHeight());
+    char video[128];
+    snprintf(video,sizeof video,"%s (%d colors): %dx%d | drawable: %dx%d\r\n",vega::video_name,vega::video_colors,display.getScreenWidth(),display.getScreenHeight(),canvas.getWidth(),canvas.getHeight());
     out(video);
     himem_report(out);
     out(sd_ok?"SD: mounted\r\n":"SD: unavailable\r\n");
@@ -153,7 +153,7 @@ static void execute(char* line,bool remote=false) {
     else if(!strcmp(line,"BOOT")) show_file("/sd/VEGA/SYSTEM/BOOT.TXT");
     else if(!strcmp(line,"HELLO")) show_file("/sd/VEGA/BASIC/HELLO.BAS");
     else if(!strcmp(line,"TESSERA")||!strcmp(line,"TESSERAGRID")) run_tesseragrid(display,term);
-    else if(!strcmp(line,"CLS")) out("\x1b[2J\x1b[H");
+    else if(!strcmp(line,"CLS")) theme_clear(term);
     else if(!strcmp(line,"REBOOT")) esp_restart();
     else if(*line) out("Unknown command. Type HELP.\r\n");
 }
@@ -175,7 +175,7 @@ extern "C" void app_main() {
     bool banner_ok=sd_ok&&read_boot_banner(banner,sizeof(banner));
     ps2.begin(fabgl::PS2Preset::KeyboardPort0);
     display.begin();
-    display.setResolution(VGA_640x480_60Hz);
+    display.setResolution(vega::video_timing);
     vega::memory_log("VGA ready");
     show_splash(display,sd_ok);
     play_startup_chime();

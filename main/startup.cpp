@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "fabgl.h"
+#include "video_profile.hpp"
 #include "console_theme.hpp"
 #include "soundgen.h"
 #include "esp_log.h"
@@ -43,7 +43,7 @@ constexpr unsigned char wordmark[][7] = {
     {15,16,16,14,1,1,30} // S
 };
 }
-void show_splash(fabgl::VGA16Controller& display,bool sd_ok) {
+void show_splash(vega::Display& display,bool sd_ok) {
     fabgl::Canvas cv(&display);
     int w=cv.getWidth(),h=cv.getHeight();
     cv.setBrushColor(C::Black);cv.clear();
@@ -84,7 +84,7 @@ void show_splash(fabgl::VGA16Controller& display,bool sd_ok) {
 // Draw into reserved terminal rows after the terminal has finished clearing.
 // This is a boot banner, not a pinned status bar: normal terminal scrolling
 // and full-screen applications may replace it.
-void show_boot_header(fabgl::VGA16Controller& display, fabgl::Terminal& term) {
+void show_boot_header(vega::Display& display, fabgl::Terminal& term) {
     fabgl::Canvas cv(&display);
     term.enableCursor(false);
     theme_clear(term);

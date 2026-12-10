@@ -13,7 +13,7 @@ Vega/OS is a standalone personal computer first, and an intelligent peripheral s
 | Viewer | VIEW, bounded text preview | Paging, find, multiple document formats |
 | Hex viewer | HEX, bounded binary preview | Offset navigation, search |
 | Notes | NOTES NAME.TXT, 64 KiB PSRAM scratchpad, create-only save | Open/edit/save existing files, undo, atomic replacement and recovery |
-| Paint | PAINT, 32x24 eight-color keyboard sketchpad | PS/2 mouse, brushes, SD image files |
+| Paint | PAINT, 32x24 sixteen-ink keyboard sketchpad | PS/2 mouse, brushes, SD image files |
 | TesseraGrid | Firmware-resident; native graphics verified | Controls and long-duration qualification |
 | System information | SYS, MEM, PSRAM | Graphical settings, storage and resource monitor |
 | BASIC | Sample source only | HB BASIC interpreter, graphics and files |

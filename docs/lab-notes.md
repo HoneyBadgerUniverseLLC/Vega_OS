@@ -129,3 +129,21 @@ No mode change or flash performed.
 Host make test passed, including geometry bounds at 40 viewport sizes.
 Firmware compilation and physical retest remain pending; local ESP-IDF
 6.1 toolchain/container image is not installed.
+
+### VGA profiles
+Default VGA Classic retains the known 640x480 timing and 16-color controller.
+Burrows uses gray panels, dark blue selection and teal background. Paint
+accepts sixteen ink values, with matching Mac client preview. Build-time
+experimental 8-, 4- and 2-color controllers are separate selections;
+no live controller switching, no flash or NVS change. Host and firmware
+verification results must be recorded separately.
+
+### Sinclair terminal redraw
+Operator reports switching to Sinclair leaves old background until scrolling.
+Theme changes now drain queued drawing, reset attributes and scrolling region,
+apply the new default colors, and use the FabGL native full canvas/glyph-map
+clear before printing the next prompt. Sinclair uses black on bright white.
+CLS uses the same theme-aware clear. Actual board behavior is not yet tested.
+
+Host regression suite passed, including sixteen-ink remote preview.
+ESP-IDF firmware build and physical validation remain pending.

@@ -12,6 +12,15 @@ on:
           - standard
           - diagnostic
         default: standard
+      video_profile:
+        description: Video profile (experimental except classic)
+        type: choice
+        options:
+          - classic
+          - productivity
+          - professional
+          - monochrome
+        default: classic
 permissions:
   contents: read
 jobs:
@@ -24,14 +33,15 @@ jobs:
       - name: Build ESP32 firmware
         env:
           PROFILE: ${{ inputs.profile || 'standard' }}
+          VIDEO_PROFILE: ${{ inputs.video_profile || 'classic' }}
         run: |
           flag=OFF
           if [ "$PROFILE" = diagnostic ]; then flag=ON; fi
-          docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1 bash -c "idf.py -DVEGA_DIAGNOSTIC=$flag reconfigure && python tools/patch_fabgl.py && idf.py build"
+          docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1 bash -c "idf.py -DVEGA_DIAGNOSTIC=$flag -DVEGA_VIDEO_PROFILE=$VIDEO_PROFILE reconfigure && python tools/patch_fabgl.py && idf.py build"
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.profile == 'diagnostic' && 'vega-ii-diagnostic-firmware' || 'vega-esp32-firmware' }}
+          name: ${{ inputs.profile == 'diagnostic' && 'vega-ii-diagnostic-firmware' || 'vega-esp32-firmware' }}${{ inputs.video_profile && inputs.video_profile != 'classic' && format('-{0}', inputs.video_profile) || '' }}
           path: |
             build/*.bin
             build/bootloader/bootloader.bin
