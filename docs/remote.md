@@ -73,7 +73,7 @@ on a slow writer. Socket reuse and errno diagnostics are included.
 
 Remote commands execute on the foreground task; no remote Wi-Fi or
 service administration, reboot, or memory stress tests. Native shell
-writes are restricted to /DATA. Binary transfer remains separate work.
+writes are restricted to /DATA. See the experimental transfer commands below.
 
 ## Previous firmware (533fb12)
 
@@ -91,3 +91,34 @@ Requests: RUN command, KEY two-digit hex, PING, STATE.
 Replies: OK, ERR reason, DONE, PONG, BUSY, IDLE, O hex text,
 F kind x y generation population hex state. DONE means returned, not
 necessarily success. Use status to inspect a native shell command result.
+
+## Experimental binary file transfers (development branch)
+
+The Mac client and firmware implement bounded, TLS-only transfers:
+
+```sh
+vega --put ./HELLO.TXT HELLO.TXT
+vega --get HELLO.TXT ./HELLO-COPY.TXT
+```
+
+Exit any interactive session first. Files are limited to 64 KiB and
+FAT 8.3 names in /sd/VEGA/DATA; VGT-prefixed names are reserved for
+upload staging. The receiver refuses to overwrite existing files.
+Uploads are staged and committed only after the declared length is
+received. Downloads use a temporary local file and publish without
+overwriting. Disconnects and 30-second transfer inactivity abort
+unfinished transfers; a power loss may leave an SD staging file.
+
+Requests: PUT name size, DATA hex, COMMIT, GET name, NEXT, ABORT.
+Replies: OK, SIZE bytes, DATA hex, END or ERR reason.
+Chunks are limited to 64 bytes. The foreground shell is blocked while
+a transfer owns storage; local REMOTE OFF cancels it.
+
+Session cleanup: QUIT closes the authenticated connection, TCP
+keepalive is enabled, and idle shell connections expire after five
+minutes. Active application execution remains foreground-owned.
+Single-client operation remains intentional.
+
+Client tests passed; ESP32 compilation and physical transfer and
+session recovery tests are pending. Do not treat this as verified
+hardware functionality yet.

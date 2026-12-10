@@ -2,12 +2,18 @@
 #include "fabgl.h"
 #include "storage.hpp"
 #include "network.hpp"
+#include "net_tools.hpp"
+#include "burrows.hpp"
 #include "remote.hpp"
 #include "psram_lab.hpp"
 #include "native_apps.hpp"
 #include "unix_shell.hpp"
+#include "life_stripe.hpp"
 #include "esp_log.h"
 #include "memory.hpp"
+#ifdef VEGA_DIAGNOSTIC
+#include "diagnostic.hpp"
+#endif
 #include "nvs_flash.h"
 #include "console_theme.hpp"
 #include "esp_chip_info.h"
@@ -16,6 +22,7 @@
 #include "freertos/task.h"
 #include <cstdio>
 #include <cstring>
+#include <strings.h>
 #include <dirent.h>
 
 static fabgl::VGA16Controller display;
@@ -32,7 +39,13 @@ void run_tesseragrid(fabgl::VGA16Controller&,fabgl::Terminal&);
 static void out(const char* s) { term.write(s); remote_emit(s); }
 static void shell_out(void*,const char* s){out(s);}
 static void shell_yield(void*){remote_poll();vTaskDelay(1);}
-static void prompt(){out("vega:");out(unix_shell.cwd());out("$ ");}
+static void prompt(){
+#ifdef VEGA_DIAGNOSTIC
+    out("vega-II:");
+#else
+    out("vega:");
+#endif
+    out(unix_shell.cwd());out("$ ");}
 static void print_info() {
     vega::memory_report(out);
     himem_report(out);
@@ -84,19 +97,37 @@ static void connect_prompt(bool legacy) {
 
 static void execute(char* line,bool remote=false) {
     if(unix_shell.run(line,sd_ok,shell_out,nullptr,shell_yield))return;
+    // Local-only network probes and desktop; remote SYS/IP remain available.
+    if(!remote&&network_tool(line,out))return;
+    if(!remote&&(!strcasecmp(line,"BURROWS")||!strcasecmp(line,"STARTX"))){
+        if(const char* app=run_burrows(display,term,sd_ok)){
+            char command[32];snprintf(command,sizeof command,"%s",app);execute(command,false);
+        }
+        return;
+    }
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
+#ifdef VEGA_DIAGNOSTIC
+    if(diagnostic_command(line,sd_ok,remote,out))return;
+#endif
     if(remote){
         // Explicit allowlist: no credential prompts, reset, network reconfiguration,
         // or remote service administration from the network.
-        const char* allowed[]={"APPS","CALC","CALENDAR","FILES","VIEW","HEX","NOTES","PAINT","TESSERA","TESSERAGRID","SYS","MEM","PSRAM","HIMEM","IP","WIFI STATUS","VER","HELP","DIR","BOOT","HELLO"};
+        const char* allowed[]={"HBLIFE","APPS","CALC","CALENDAR","FILES","VIEW","HEX","NOTES","PAINT","TESSERA","TESSERAGRID","SYS","MEM","PSRAM","HIMEM","IP","WIFI STATUS","VER","HELP","DIR","BOOT","HELLO"};
         bool ok=false;
         for(auto name:allowed){size_t n=strlen(name);if(!strncmp(line,name,n)&&(line[n]==0||line[n]==' ')){ok=true;break;}}
         if(!ok||!strcmp(line,"PSRAM TEST")||!strcmp(line,"HIMEM TEST")){out("Remote: command unavailable.\r\n");return;}
     }
+    if(!strcmp(line,"HBLIFE")||!strncmp(line,"HBLIFE ",7)){
+        char result[17];
+        if(!vega::life_stripe(line[6]?line+7:"",result)){
+            out("Usage: HBLIFE HEX (3-10 packed rows, including halos)\r\n");return;
+        }
+        out("HBLIFE ");out(result);out("\r\n");return;
+    }
     if(remote_command(line,out))return;
     if(run_native_app(line,sd_ok,display,term)) return;
     if(theme_command(line,term))return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\nLocal network: ifconfig, netstat, nslookup HOST, tcpcheck IPv4 PORT, uptime\r\nDesktop: BURROWS or STARTX\r\nHBLIFE HEX: fixed-edge Life stripe\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | ON | OFF | FORGET\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) {remote_command("REMOTE OFF",out);connect_prompt(false);}
@@ -106,7 +137,7 @@ static void execute(char* line,bool remote=false) {
     else if(!strcmp(line,"WIFI OFF")) {remote_command("REMOTE OFF",out);wifi_off(out);}
     else if(!strcmp(line,"WIFI STATUS")||!strcmp(line,"IP")) wifi_status(out);
     else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio: startup chime (experimental). Mouse and Bluetooth: not enabled.\r\n");}
-    else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-alpha | ESP32 | Honey Badger Universe LLC\r\n");
+    else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-next | ESP32 | Honey Badger Universe LLC\r\n");
     else if(!strcmp(line,"CHIME")) play_startup_chime();
     else if(!strcmp(line,"HEADER")) show_boot_header(display,term);
     else if(!strcmp(line,"SPLASH")) {
@@ -134,12 +165,16 @@ extern "C" void app_main() {
     esp_chip_info_t chip{};
     esp_chip_info(&chip);
     ESP_LOGI("vega","Vega/OS lab 0.1; cores=%d revision=%d",chip.cores,chip.revision);
+#ifdef VEGA_DIAGNOSTIC
+    ESP_LOGI("vega","VEGA II DIAGNOSTIC PROFILE");
+#endif
     auto nvs_error=nvs_flash_init();
     if(nvs_error!=ESP_OK)ESP_LOGW("vega","NVS unavailable: %s",esp_err_to_name(nvs_error));
     theme_load();
     char banner[64]{};
     vega::memory_log("app entry");
     sd_ok=mount_system_card();
+    remote_storage_ready(sd_ok);
     vega::memory_log("SD mount");
     bool banner_ok=sd_ok&&read_boot_banner(banner,sizeof(banner));
     ps2.begin(fabgl::PS2Preset::KeyboardPort0);
@@ -161,6 +196,10 @@ extern "C" void app_main() {
     out(sd_ok?"SD: ready\r\n":"SD: unavailable\r\n");
     wifi_boot();
     remote_boot();
+#ifdef VEGA_DIAGNOSTIC
+    out("VEGA II | DIAGNOSTIC / PROTOTYPING\r\n");
+    out("Type DIAG for hardware status or DIAG HELP for tests.\r\n");
+#endif
     out("Type HELP or man for commands.\r\n\r\n");
     prompt();
     vega::memory_log("shell ready");
@@ -179,7 +218,11 @@ extern "C" void app_main() {
             if(c==13||c==10) {
                 out("\r\n");
                 if(overflow) out("Command too long.\r\n");
-                else { line[n]=0; remote_begin(false);execute(line);remote_finish(); }
+                else {
+                    line[n]=0;
+                    if(remote_transfer_busy()&&strcasecmp(line,"REMOTE OFF")!=0)out("Remote transfer active; REMOTE OFF cancels.\r\n");
+                    else {remote_begin(false);execute(line);remote_finish();}
+                }
                 n=0; overflow=false;
                 prompt();
             } else if(c==8||c==127) {

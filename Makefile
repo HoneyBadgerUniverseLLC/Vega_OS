@@ -1,5 +1,15 @@
 CXX ?= c++
+SWIFTC ?= swiftc
+HOST_OS := $(shell uname -s)
 .PHONY: test
+ifeq ($(HOST_OS),Darwin)
+.PHONY: keychain-store
+keychain-store: .host-build/vega-keychain-store
+.host-build/vega-keychain-store: tools/vega_keychain_store.swift
+	mkdir -p .host-build
+	$(SWIFTC) -O tools/vega_keychain_store.swift -o $@
+test: keychain-store
+endif
 test:
 	mkdir -p .host-build
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/protocol.cpp tests/protocol_test.cpp -o .host-build/protocol_test
@@ -18,3 +28,11 @@ test:
 
 	PYTHONDONTWRITEBYTECODE=1 python3 tests/remote_client_test.py
 	PYTHONDONTWRITEBYTECODE=1 python3 tests/usb_pair_test.py
+
+	PYTHONDONTWRITEBYTECODE=1 python3 tests/transfer_client_test.py
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/reversi.cpp tests/reversi_test.cpp -o .host-build/reversi_test
+	.host-build/reversi_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude tests/life_stripe_test.cpp -o .host-build/life_stripe_test
+	.host-build/life_stripe_test

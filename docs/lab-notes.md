@@ -78,3 +78,37 @@ Added an opt-in WPA2/WPA3 LAN service, per-request challenge/HMAC authentication
 ### USB pairing and reboot persistence (2026-12-09)
 
 Firmware 329763b, CI run 48415687354, flashed successfully to the TTGO VGA32 V1.4. Boot, PSRAM, SD, VGA, audio and Wi-Fi checks passed. Physical REMOTE USB authorization and Mac-generated pairing completed without manual key transcription. macOS Keychain required initial authorization. TLS SYS command succeeded. A subsequent USB-triggered reboot restored Wi-Fi and the TLS listener automatically; SYS succeeded using the saved pairing without further user interaction. Connected internal heap: 18,824 bytes free; mapped PSRAM: 4,119,144 bytes free. No partition or NVS erase performed. Board pairing remains unencrypted at rest; USB provisioning requires a trusted physical cable.
+
+### Vega II diagnostic profile — 2026-12-09
+
+Firmware d738640, CI 48424546516, 1196560-byte application. The original
+attached board (MAC ending CB:88) is now Vega II, the development board.
+Vega I is the second, as-yet unqualified board. Verified rollback app
+and bootloader against flash before writing; both new image hashes
+verified. No partition-table or NVS erase. Boot, 8 MiB PSRAM detection,
+startup RAM test, VGA initialization, SD mount and shell passed.
+Existing TLS pairing authenticated after startup; DIAG reported 4128 KiB
+free banked RAM. A 540-byte binary upload/download matched exactly,
+and duplicate upload was refused. A subsequent 4096-byte upload
+succeeded, but download and reconnect attempts failed. Serial monitor
+opening coincided with a reboot; subsequent TLS DIAG and listing worked.
+Cause of disconnect not established. Do not promote this build as golden.
+Local-only DIAG RAM/HEAP/SD remain to be exercised at the physical console.
+
+### Vega II follow-up (2026-12-09)
+
+Physical console report: mapped PSRAM, banked PSRAM, heap integrity and
+SD read/write all passed. The VGA display became scrambled during the
+combined RAM test. The failing phase and cause have not been established.
+DIAG MAPPED and DIAG BANKED now allow independent reproduction.
+
+The remote client now sends QUIT after completed one-shot operations and
+waits briefly for the peer to close. Transfer replies retain their
+buffer across nonblocking TLS write retries, with a ten-second deadline.
+UART warnings report TLS handshake, read and write failures without
+logging credentials or payloads. These changes address plausible
+failure paths, not a confirmed root cause. Hardware retest is pending.
+
+### Vega II workstation shell — 2026-12-10
+
+Firmware e8b295b (CI 48552964996, 1209680-byte application) flashed to Vega II; prior application and bootloader verified against flash and saved locally. Partition table and NVS untouched. Flash hashes verified. Authenticated TLS reconnected; SD mounted. Remote physical-board tests passed for write/append, sort, pipelines, create-only redirection and refusal to overwrite, session variables, mkdir/cp, find/tree, checksum, and cleanup of all test files. Owner confirmed console operation. Mapped PSRAM approximately 4.12 MB free, internal SRAM 17,808 bytes free at initial SYS. Extended stability, VGA appearance during memory stress, and remaining utilities require qualification. Vega I untouched.

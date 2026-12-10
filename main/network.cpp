@@ -56,6 +56,9 @@ bool on(VegaOutput out) {
     e=esp_event_loop_create_default();if(e!=ESP_OK&&e!=ESP_ERR_INVALID_STATE){report(out,"events",e);return false;}
     if(!sta)sta=esp_netif_create_default_wifi_sta();
     if(!sta){out("Station allocation failed.\r\n");return false;}
+#ifdef VEGA_DIAGNOSTIC
+    esp_netif_set_hostname(sta,"vega-02");
+#endif
     if(!initialized){
         wifi_init_config_t cfg=WIFI_INIT_CONFIG_DEFAULT();cfg.nvs_enable=0;
         e=esp_wifi_init(&cfg);if(e!=ESP_OK){report(out,"Wi-Fi init",e);stop_radio(out);return false;}initialized=true;
