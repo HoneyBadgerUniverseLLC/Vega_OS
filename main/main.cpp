@@ -106,7 +106,7 @@ static void execute(char* line,bool remote=false) {
     else if(!strcmp(line,"WIFI OFF")) {remote_command("REMOTE OFF",out);wifi_off(out);}
     else if(!strcmp(line,"WIFI STATUS")||!strcmp(line,"IP")) wifi_status(out);
     else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio: startup chime (experimental). Mouse and Bluetooth: not enabled.\r\n");}
-    else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-dev | ESP32 | Honey Badger Universe LLC\r\n");
+    else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-alpha | ESP32 | Honey Badger Universe LLC\r\n");
     else if(!strcmp(line,"CHIME")) play_startup_chime();
     else if(!strcmp(line,"HEADER")) show_boot_header(display,term);
     else if(!strcmp(line,"SPLASH")) {
