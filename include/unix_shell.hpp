@@ -13,6 +13,7 @@ class UnixShell {
     const char* variable(const char*) const;
     int split(const char*,char*,char**);
     bool run_command(const char*,bool,ShellOut,void*,ShellYield);
+    bool run_pipeline(const char*,bool,ShellOut,void*,ShellYield);
 public:
     explicit UnixShell(const char* root):root_(root){}
     const char* cwd() const {return cwd_;}

@@ -105,6 +105,94 @@ int UnixShell::split(const char*s,char*b,char**a){
     if(active)b[i]=0;
     return n;
 }
+bool UnixShell::run_pipeline(const char* line,bool mounted,ShellOut f,void* ctx,ShellYield yield){
+    constexpr size_t MAX=8192, ROWS=128, STAGES=4;
+    char command[INPUT];strcpy(command,line);
+    char* stages[STAGES]={command};size_t count=1;char quote=0;
+    auto fail=[&](const char* message){status_=1;f(ctx,message);f(ctx,"\r\n");return true;};
+    for(char* at=command;*at;++at){
+        if(*at=='\\'&&quote!='\''){if(at[1])++at;continue;}
+        if(*at=='\''||*at=='"'){if(!quote)quote=*at;else if(quote==*at)quote=0;continue;}
+        if(!quote&&*at=='|'){
+            if(count==STAGES)return fail("pipeline: four stage limit");
+            *at=0;stages[count++]=at+1;
+        }
+    }
+    if(count==1)return run_command(line,mounted,f,ctx,yield);
+    if(quote)return fail("pipeline: unclosed quote");
+    char first[INPUT];char* args[12];int n=split(stages[0],first,args);
+    const char* sources[]={"echo","pwd","ls","du","cat","head","tail","wc","grep","uniq","sort","cut","tr","find","tree","stat","checksum","date","uname","hostname","whoami","env","get","which","basename","dirname","man"};
+    bool valid=false;if(n>0)for(auto c:sources)if(eq(args[0],c))valid=true;
+    if(!valid)return fail("pipeline: read-only source required");
+    enum Kind{Grep,Head,Tail,Sort,Uniq,Wc};
+    struct Filter{Kind kind;unsigned lines;char pattern[INPUT];};
+    std::unique_ptr<Filter,decltype(&free)> filters(static_cast<Filter*>(scratch(sizeof(Filter)*(STAGES-1))),free);
+    if(!filters)return fail("pipeline: insufficient memory");
+    for(size_t i=1;i<count;++i){
+        char parsed[INPUT];n=split(stages[i],parsed,args);
+        if(n<1)return fail("pipeline: empty or invalid stage");
+        Filter& filter=filters.get()[i-1];filter.lines=10;
+        if(eq(args[0],"grep")&&n==2){filter.kind=Grep;strcpy(filter.pattern,args[1]);}
+        else if(eq(args[0],"sort")&&n==1)filter.kind=Sort;
+        else if(eq(args[0],"uniq")&&n==1)filter.kind=Uniq;
+        else if(eq(args[0],"wc")&&n==1)filter.kind=Wc;
+        else if(eq(args[0],"head")||eq(args[0],"tail")){
+            filter.kind=eq(args[0],"head")?Head:Tail;
+            if(n!=1&&(n!=3||strcmp(args[1],"-n")||!countarg(args[2],filter.lines)))return fail("pipeline: invalid line count");
+        }else return fail("pipeline: expected grep/head/tail/sort/uniq/wc filter");
+    }
+    std::unique_ptr<char,decltype(&free)> a(static_cast<char*>(scratch(MAX+1)),free),b(static_cast<char*>(scratch(MAX+1)),free);
+    std::unique_ptr<char*,decltype(&free)> rows(static_cast<char**>(scratch(sizeof(char*)*ROWS)),free);
+    if(!a||!b||!rows)return fail("pipeline: insufficient memory");
+    struct Capture{char* data;size_t used;bool overflow;void* original;ShellYield yield;};
+    Capture capture{a.get(),0,false,ctx,yield};
+    auto append=[](void* p,const char* str){auto& c=*static_cast<Capture*>(p);size_t len=strlen(str);if(len>8192-c.used){c.overflow=true;return;}if(!c.overflow){memcpy(c.data+c.used,str,len);c.used+=len;}};
+    auto tick=[](void* p){auto& c=*static_cast<Capture*>(p);if(c.yield)c.yield(c.original);};
+    if(!run_command(stages[0],mounted,append,&capture,tick)||status_!=0||capture.overflow)return fail("pipeline: source failed or output limit");
+    size_t used=0;
+    for(size_t i=0;i<capture.used;++i){
+        if(a.get()[i]=='\r'&&i+1<capture.used&&a.get()[i+1]=='\n')continue;
+        a.get()[used++]=a.get()[i];
+    }
+    a.get()[used]=0;
+    for(size_t stage=1;stage<count;++stage){
+        Filter& filter=filters.get()[stage-1];size_t out=0;
+        if(filter.kind==Wc){
+            size_t lines=0,words=0;bool word=false;
+            for(size_t i=0;i<used;++i){unsigned char c=a.get()[i];if(c=='\n')++lines;if(isspace(c))word=false;else if(!word){++words;word=true;}if(yield&&!(i%512))yield(ctx);}
+            int written=snprintf(b.get(),MAX+1,"%u %u %u\n",unsigned(lines),unsigned(words),unsigned(used));
+            if(written<0||size_t(written)>MAX)return fail("pipeline: output limit");
+            out=size_t(written);
+        }else{
+            size_t total=0,start=0;
+            for(size_t i=0;i<=used;++i){
+                if(i<used&&a.get()[i]!='\n')continue;
+                if(i==used&&i==start)break;
+                if(total==ROWS||i-start>255)return fail("pipeline: 128 line / 255 byte limit");
+                a.get()[i]=0;rows.get()[total++]=a.get()+start;start=i+1;
+            }
+            if(filter.kind==Sort)std::sort(rows.get(),rows.get()+total,[](const char* x,const char* y){return strcmp(x,y)<0;});
+            bool matched=false;
+            for(size_t i=0;i<total;++i){
+                const char* row=rows.get()[i];
+                if(filter.kind==Grep&&!strstr(row,filter.pattern))continue;
+                if(filter.kind==Head&&i>=filter.lines)break;
+                if(filter.kind==Tail&&i+filter.lines<total)continue;
+                if(filter.kind==Uniq&&i&&!strcmp(row,rows.get()[i-1]))continue;
+                matched=true;size_t len=strlen(row);
+                if(out+len+1>MAX)return fail("pipeline: output limit");
+                memcpy(b.get()+out,row,len);out+=len;b.get()[out++]='\n';
+                if(yield)yield(ctx);
+            }
+            if(filter.kind==Grep&&!matched){status_=1;return true;}
+        }
+        b.get()[out]=0;a.swap(b);used=out;
+    }
+    size_t start=0;
+    for(size_t i=0;i<used;++i){if(a.get()[i]=='\n'){a.get()[i]=0;f(ctx,a.get()+start);f(ctx,"\r\n");start=i+1;}if(yield&&!(i%512))yield(ctx);}
+    if(start<used)f(ctx,a.get()+start);
+    status_=0;return true;
+}
 bool UnixShell::run(const char* line,bool mounted,ShellOut f,void* ctx,ShellYield yield){
     while(*line==' '||*line=='\t')++line;
     char first[32]={};size_t k=0;
@@ -118,7 +206,7 @@ bool UnixShell::run(const char* line,bool mounted,ShellOut f,void* ctx,ShellYiel
         if(*at=='\''||*at=='"'){if(!quote)quote=*at;else if(quote==*at)quote=0;continue;}
         if(!quote&&*at=='>'){if(redirect)return fail("redirection: one create-only > allowed");redirect=at;}
     }
-    if(!redirect)return run_command(line,mounted,f,ctx,yield);
+    if(!redirect)return run_pipeline(line,mounted,f,ctx,yield);
     if(!mounted)return fail("SD unavailable");
     const char* read_only[]={"echo","pwd","ls","du","cat","head","tail","wc","grep","uniq","sort","cut","tr","find","tree","stat","checksum","date","uname","hostname","whoami","env","get","which","basename","dirname","man"};
     bool allowed=false;for(auto cmd:read_only)if(eq(first,cmd))allowed=true;
@@ -138,7 +226,7 @@ bool UnixShell::run(const char* line,bool mounted,ShellOut f,void* ctx,ShellYiel
     auto append=[](void* p,const char* str){auto& c=*static_cast<Capture*>(p);size_t len=strlen(str);if(len>8192-c.used){c.overflow=true;return;}if(!c.overflow){memcpy(c.buffer+c.used,str,len);c.used+=len;}};
     auto tick=[](void* p){auto& c=*static_cast<Capture*>(p);if(c.yield)c.yield(c.original);};
     char command[INPUT];size_t length=size_t(redirect-line);memcpy(command,line,length);command[length]=0;
-    if(!run_command(command,mounted,append,&capture,tick)||status_!=0||capture.overflow)
+    if(!run_pipeline(command,mounted,append,&capture,tick)||status_!=0||capture.overflow)
         return fail("redirection: command failed or output limit; no file created");
     int fd=open(actual,O_WRONLY|O_CREAT|O_EXCL,0666);
     if(fd<0)return fail("redirection: create failed");

@@ -41,6 +41,16 @@ int main(){
     run("rm -f OUT.TXT > BAD.TXT");assert(sh.status()!=0&&fs::exists(root/"DATA"/"OUT.TXT"));
     run("sort INPUT.TXT > SORTED.TXT");assert(sh.status()==0);
     assert(run("cat SORTED.TXT")=="alpha beta\r\nalpha beta\r\ngamma\r\nomega\r\n");
+    assert(run("cat INPUT.TXT | sort | uniq")=="alpha beta\r\ngamma\r\nomega\r\n");
+    assert(run("cat INPUT.TXT | grep alpha | wc")=="2 4 22\r\n");
+    assert(run("cat INPUT.TXT | tail -n 1")=="omega\r\n");
+    assert(run("cat INPUT.TXT | head -n 1")=="alpha beta\r\n");
+    assert(run("echo 'a | b' | grep '|'")=="a | b\r\n");
+    run("cat INPUT.TXT | grep omega > PIPE.TXT");assert(sh.status()==0);
+    assert(run("cat PIPE.TXT")=="omega\r\n");
+    run("cat INPUT.TXT | rm -f PIPE.TXT");assert(sh.status()!=0&&fs::exists(root/"DATA"/"PIPE.TXT"));
+    run("cat INPUT.TXT | grep absent > NO.TXT");assert(sh.status()!=0&&!fs::exists(root/"DATA"/"NO.TXT"));
+    run("echo x || echo y");assert(sh.status()!=0);
     assert(run("ls").find("INPUT.TXT")!=std::string::npos);
     assert(run("head -n 1 INPUT.TXT")=="alpha beta\r\n");
     assert(run("tail -n 2 INPUT.TXT")=="gamma\r\nomega\r\n");

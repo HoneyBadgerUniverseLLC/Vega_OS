@@ -37,7 +37,7 @@ Examples:
     vega:/DATA$ cp /SYSTEM/BOOT.TXT DEMO.TXT
     vega:/DATA$ grep Vega DEMO.TXT
 
-Text input is bounded to 64 KiB per file, display output to 8 KiB, text lines to 255 bytes and listings to 128 entries. FAT filename restrictions apply. Read-only utilities support a single spaced > destination under /DATA, with an 8 KiB PSRAM output buffer. Existing files are never overwritten; a failed command creates no file. Append redirection, pipes, general glob expansion, Unix users, processes and executable loading are not yet supported. The host tests cover basic command behavior and write restrictions; physical SD qualification remains pending.
+Text input is bounded to 64 KiB per file, display output to 8 KiB, text lines to 255 bytes and listings to 128 entries. FAT filename restrictions apply. Read-only utilities support a single spaced > destination under /DATA, with an 8 KiB PSRAM output buffer. Existing files are never overwritten; a failed command creates no file. Pipelines support a read-only source followed by up to three grep, head, tail, sort, uniq or wc filters (8 KiB output, 128 lines, 255 bytes per line). Example: cat INPUT.TXT | sort | uniq > OUT.TXT. Use spaces around operators; grep with no matches stops the pipeline. No temporary SD files are used. Append redirection, general glob expansion, Unix users, processes and executable loading are not yet supported. The host tests cover basic command behavior and write restrictions; physical SD qualification remains pending.
 
 ## Local scripts
 
