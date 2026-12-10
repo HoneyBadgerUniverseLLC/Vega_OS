@@ -6,8 +6,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "memory.hpp"
+#include "app_core.hpp"
+#include <sys/stat.h>
 #include "esp_random.h"
 #include "esp_timer.h"
+#include "esp_log.h"
 #include "psa/crypto.h"
 #include "lwip/sockets.h"
 #include "lwip/inet.h"
@@ -45,6 +48,21 @@ bool erase_pairing(){
     if(e==ESP_OK)e=nvs_commit(h);
     nvs_close(h);return e==ESP_OK;
 }
+constexpr size_t TRANSFER_MAX=65536, CHUNK=64;
+bool storage_ready=false, uploading=false;
+int file_fd=-1;
+size_t file_size=0,file_offset=0;
+char target[48]{},temporary[48]{};
+// Transfer replies fit here; retain the exact TLS write buffer across WANT_WRITE.
+char transfer_reply[2*CHUNK+7]{};
+size_t reply_size=0,reply_offset=0;
+int64_t reply_started=0;
+void transfer_close(){
+    if(file_fd>=0)close(file_fd);
+    file_fd=-1;
+    if(temporary[0])unlink(temporary);
+    temporary[0]=target[0]=0;uploading=false;file_size=file_offset=0;
+}
 void wipe(void* p,size_t n){auto* v=static_cast<volatile unsigned char*>(p);while(n--)*v++=0;}
 void hex(char* out,const unsigned char* in,size_t n){
     const char* digits="0123456789abcdef";
@@ -55,6 +73,8 @@ bool unhex(unsigned char* out,const char* in,size_t n){
     for(size_t i=0;i<n;++i){int a=nibble(in[2*i]),b=nibble(in[2*i+1]);if(a<0||b<0)return false;out[i]=static_cast<unsigned char>(a*16+b);}return true;
 }
 void disconnect(){
+    transfer_close();
+    reply_size=reply_offset=0;reply_started=0;
     tls_disconnect();tls_ready=false;
     if(peer>=0)close(peer);
     peer=-1;authenticated=false;used=output_used=key_read=key_write=0;sequence=0;pending[0]=0;nonce[0]=0;
@@ -70,12 +90,107 @@ bool send_text(const char* s){
     if(peer<0||!tls_ready)return false;
     size_t n=strlen(s);
     // Never block the foreground VGA task on a slow client.
-    if(!tls_write(s,n)){disconnect();return false;}return true;
+    if(tls_write(s,n)!=int(n)){ESP_LOGW("vega-remote","foreground reply could not be sent");disconnect();return false;}return true;
 }
 void flush(){
     if(!output_used)return;
     char frame[2*sizeof output+4];frame[0]='O';frame[1]=' ';hex(frame+2,reinterpret_cast<unsigned char*>(output),output_used);
     size_t n=2+2*output_used;frame[n++]='\n';frame[n]=0;output_used=0;send_text(frame);
+}
+bool transfer_path(const char* name,char* path){
+    if(!vega::safe_filename(name))return false;
+    // Keep the temporary upload namespace separate from normal user files.
+    if(strlen(name)>=3&&(name[0]=='V'||name[0]=='v')&&(name[1]=='G'||name[1]=='g')&&(name[2]=='T'||name[2]=='t'))return false;
+    return snprintf(path,48,"/sd/VEGA/DATA/%s",name)>0;
+}
+bool parse_size(const char* s,size_t& value){
+    value=0;if(!*s)return false;
+    for(;*s;++s){if(*s<'0'||*s>'9'||value>TRANSFER_MAX/10)return false;value=value*10+size_t(*s-'0');}
+    return value<=TRANSFER_MAX;
+}
+// Do not read the next request until the current reply has been transmitted.
+// This keeps TLS retries nonblocking and prevents replaying SD operations.
+bool drain_transfer_reply(){
+    if(!reply_size)return true;
+    int n=tls_write(transfer_reply+reply_offset,reply_size-reply_offset);
+    if(n<0||size_t(n)>reply_size-reply_offset||
+       esp_timer_get_time()-reply_started>=10000000){
+        ESP_LOGW("vega-remote","transfer reply failed or timed out");
+        disconnect();return false;
+    }
+    reply_offset+=size_t(n);
+    if(reply_offset==reply_size){reply_size=reply_offset=0;return true;}
+    return false;
+}
+void send_transfer_reply(const char* message){
+    // Foreground jobs may emit further frames synchronously; never queue
+    // a transfer error behind those frames.
+    if(active||pending[0]){send_text(message);return;}
+    size_t n=strlen(message);
+    if(reply_size||n>=sizeof transfer_reply){disconnect();return;}
+    memcpy(transfer_reply,message,n);
+    reply_size=n;reply_offset=0;reply_started=esp_timer_get_time();
+    drain_transfer_reply();
+}
+void transfer_error(const char* message){transfer_close();send_transfer_reply(message);}
+bool transfer_request(const char* p){
+    if(!strcmp(p,"ABORT")){transfer_close();send_transfer_reply("OK\n");return true;}
+    if(!strncmp(p,"GET ",4)||!strncmp(p,"PUT ",4)){
+        if(active||pending[0]||file_fd>=0||!storage_ready){send_transfer_reply("ERR storage busy or unavailable\n");return true;}
+        bool put=p[0]=='P';
+        char name[13]{};const char* arg=p+4;const char* space=strchr(arg,' ');
+        size_t len=space?size_t(space-arg):strlen(arg);
+        size_t requested=0;
+        if(!len||len>=sizeof name||(put?(!space||!parse_size(space+1,requested)):space!=nullptr)){
+            send_transfer_reply("ERR transfer arguments\n");return true;
+        }
+        memcpy(name,arg,len);
+        if(!transfer_path(name,target)){send_transfer_reply("ERR use 8.3 DATA filename\n");return true;}
+        struct stat st{};
+        if(put){
+            if(stat(target,&st)==0||errno!=ENOENT){send_transfer_reply("ERR destination exists or unavailable\n");return true;}
+            for(unsigned attempt=0;attempt<8;++attempt){
+                snprintf(temporary,sizeof temporary,"/sd/VEGA/DATA/VGT%05lx.TMP",(unsigned long)(esp_random()&0xfffff));
+                file_fd=open(temporary,O_WRONLY|O_CREAT|O_EXCL,0666);
+                if(file_fd>=0)break;
+                temporary[0]=0;if(errno!=EEXIST)break;
+            }
+            if(file_fd<0){send_transfer_reply("ERR upload staging failed\n");return true;}
+            uploading=true;file_size=requested;file_offset=0;send_transfer_reply("OK\n");
+        }else{
+            if(stat(target,&st)||!S_ISREG(st.st_mode)||st.st_size<0||size_t(st.st_size)>TRANSFER_MAX){send_transfer_reply("ERR file unavailable or exceeds 64 KiB\n");return true;}
+            file_fd=open(target,O_RDONLY);if(file_fd<0){send_transfer_reply("ERR open failed\n");return true;}
+            uploading=false;file_size=size_t(st.st_size);file_offset=0;
+            char response[32];snprintf(response,sizeof response,"SIZE %u\n",unsigned(file_size));send_transfer_reply(response);
+        }
+        return true;
+    }
+    if(!strcmp(p,"NEXT")){
+        if(file_fd<0||uploading){send_transfer_reply("ERR no download\n");return true;}
+        if(file_offset==file_size){transfer_close();send_transfer_reply("END\n");return true;}
+        unsigned char data[CHUNK];size_t want=file_size-file_offset;if(want>CHUNK)want=CHUNK;
+        ssize_t n=read(file_fd,data,want);
+        if(n<=0||size_t(n)>want){transfer_error("ERR read failed\n");return true;}
+        file_offset+=size_t(n);char response[2*CHUNK+7]="DATA ";hex(response+5,data,size_t(n));size_t end=5+2*size_t(n);response[end]='\n';response[end+1]=0;send_transfer_reply(response);return true;
+    }
+    if(!strncmp(p,"DATA ",5)){
+        if(file_fd<0||!uploading){send_transfer_reply("ERR no upload\n");return true;}
+        size_t len=strlen(p+5);unsigned char data[CHUNK];
+        if(!len||len%2||len>2*CHUNK||len/2>file_size-file_offset||!unhex(data,p+5,len/2)){transfer_error("ERR invalid chunk\n");return true;}
+        size_t off=0;while(off<len/2){ssize_t n=write(file_fd,data+off,len/2-off);if(n<=0){transfer_error("ERR write failed\n");return true;}off+=size_t(n);}
+        file_offset+=off;send_transfer_reply("OK\n");return true;
+    }
+    if(!strcmp(p,"COMMIT")){
+        if(file_fd<0||!uploading){send_transfer_reply("ERR no upload\n");return true;}
+        if(file_offset!=file_size){transfer_error("ERR incomplete upload\n");return true;}
+        int result=close(file_fd);file_fd=-1;
+        struct stat st{};
+        if(result||stat(target,&st)==0||errno!=ENOENT||rename(temporary,target)){
+            transfer_error("ERR commit failed\n");return true;
+        }
+        temporary[0]=0;transfer_close();send_transfer_reply("END\n");return true;
+    }
+    return false;
 }
 void receive_line(){
     input[used]=0;
@@ -87,10 +202,12 @@ void receive_line(){
     if(n<0||size_t(n)>=sizeof message||psa_mac_verify(key,PSA_ALG_HMAC(PSA_ALG_SHA_256),reinterpret_cast<const uint8_t*>(message),size_t(n),mac,sizeof mac)!=PSA_SUCCESS){disconnect();return;}
     ++sequence;authenticated=true;last_input=esp_timer_get_time();
     if(!strcmp(payload,"PING")){send_text("PONG\n");return;}
-    if(!strcmp(payload,"STATE")){send_text(active?"BUSY\n":"IDLE\n");return;}
+    if(!strcmp(payload,"STATE")){send_text(active||file_fd>=0?"BUSY\n":"IDLE\n");return;}
+    if(!strcmp(payload,"QUIT")){disconnect();return;}
+    if(transfer_request(payload))return;
     if(!strncmp(payload,"RUN ",4)){
         size_t len=strlen(payload+4);
-        if(active||pending[0]){send_text("ERR busy\n");return;}
+        if(active||pending[0]||file_fd>=0){send_text("ERR busy\n");return;}
         if(!len||len>=sizeof pending){send_text("ERR command length\n");return;}
         memcpy(pending,payload+4,len+1);send_text("OK\n");return;
     }
@@ -234,7 +351,9 @@ void remote_poll(){
         last_address_check=now;uint32_t ip=0,netmask=0;uint8_t ssid[32]{};
         if(!wifi_remote_address(ip,netmask,ssid)||ip!=bound_ip||netmask!=mask||memcmp(ssid,pairing.ssid,32)){stop();return;}
     }
-    if(peer>=0&&!authenticated&&now-last_input>=10000000)disconnect();
+    if(peer>=0&&((!authenticated&&now-last_input>=10000000)||(file_fd>=0&&now-last_input>=30000000)||(!active&&file_fd<0&&now-last_input>=300000000))){
+        ESP_LOGW("vega-remote","session expired");disconnect();
+    }
     if(peer<0){
         if(remote_job)return; // never leak a prior job to a newly accepted connection
 
@@ -242,6 +361,14 @@ void remote_poll(){
         int fd=accept(listener,reinterpret_cast<sockaddr*>(&from),&len);
         if(fd<0)return;
         if((from.sin_addr.s_addr&mask)!=(bound_ip&mask)||!nonblocking(fd)){close(fd);return;}
+        int keep=1;
+        setsockopt(fd,SOL_SOCKET,SO_KEEPALIVE,&keep,sizeof keep);
+#if defined(TCP_KEEPIDLE) && defined(TCP_KEEPINTVL) && defined(TCP_KEEPCNT)
+        int idle=30,interval=10,count=3;
+        setsockopt(fd,IPPROTO_TCP,TCP_KEEPIDLE,&idle,sizeof idle);
+        setsockopt(fd,IPPROTO_TCP,TCP_KEEPINTVL,&interval,sizeof interval);
+        setsockopt(fd,IPPROTO_TCP,TCP_KEEPCNT,&count,sizeof count);
+#endif
         peer=fd;last_input=now;
         if(!tls_accept(peer)){disconnect();return;}
     }
@@ -254,13 +381,14 @@ void remote_poll(){
         char greeting[48];snprintf(greeting,sizeof greeting,"VEGA1 %s\n",nonce);
         if(!send_text(greeting))return;
     }
+    if(!drain_transfer_reply())return;
     flush();
     // Limit work per tick, including an attacker sending a continuous stream.
     for(unsigned i=0;i<384&&peer>=0;++i){
         unsigned char c=0;int n=tls_read(&c,1);
         if(n==0)break;
         if(n<0){disconnect();break;}
-        if(c=='\n'){receive_line();used=0;}
+        if(c=='\n'){receive_line();used=0;if(reply_size)break;}
         else if(c<32||c>126||used+1>=sizeof input){disconnect();break;}
         else input[used++]=char(c);
     }
@@ -292,3 +420,6 @@ void remote_frame(const char* kind,const unsigned char* data,unsigned bytes,unsi
     hex(frame+n,data,bytes);n+=2*bytes;frame[n++]='\n';frame[n]=0;
     send_text(frame);
 }
+
+void remote_storage_ready(bool ready){storage_ready=ready;}
+bool remote_transfer_busy(){return file_fd>=0||reply_size!=0;}

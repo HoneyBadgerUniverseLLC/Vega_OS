@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
+option(VEGA_DIAGNOSTIC "Vega II diagnostic firmware profile" OFF)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(vega_os)
 
