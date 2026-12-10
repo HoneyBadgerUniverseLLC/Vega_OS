@@ -51,6 +51,9 @@ int main(){
     run("cat INPUT.TXT | rm -f PIPE.TXT");assert(sh.status()!=0&&fs::exists(root/"DATA"/"PIPE.TXT"));
     run("cat INPUT.TXT | grep absent > NO.TXT");assert(sh.status()!=0&&!fs::exists(root/"DATA"/"NO.TXT"));
     run("echo x || echo y");assert(sh.status()!=0);
+    assert(run("nl INPUT.TXT")=="    1  alpha beta\r\n    2  alpha beta\r\n    3  gamma\r\n    4  omega\r\n");
+    assert(run("rev INPUT.TXT")=="ateb ahpla\r\nateb ahpla\r\nammag\r\nagemo\r\n");
+    run("nl INPUT.TXT > LINES.TXT");assert(sh.status()==0);
     assert(run("ls").find("INPUT.TXT")!=std::string::npos);
     assert(run("head -n 1 INPUT.TXT")=="alpha beta\r\n");
     assert(run("tail -n 2 INPUT.TXT")=="gamma\r\nomega\r\n");

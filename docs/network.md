@@ -14,3 +14,7 @@ The revised low-buffer profile uses 6 static RX, 8 static TX and at most 16 dyna
 
 - WIFI ON resumes a saved connection; WIFI OFF persists the disabled state.
 - WIFI FORGET removes the saved record. Connection attempts are asynchronous; the shell periodically retries disconnected stations.
+
+## Local network utilities
+
+ifconfig and netstat display the current station configuration; netstat does not enumerate sockets. nslookup HOST resolves IPv4 through the configured DNS server (lwIP retry policy applies). tcpcheck IPv4 PORT attempts one TCP connection, with a three-second nonblocking connect timeout. No payload is sent. uptime reports time since boot. These tools are local-console-only and refuse network probes when internal heap is below 12 KiB. Physical testing pending.

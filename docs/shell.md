@@ -9,7 +9,7 @@ The shell's root is /VEGA on the SD card. Absolute and relative paths, quoted ar
 | ls [-l] [path] | Directory listing, optional type and size |
 | cd [path], pwd | Change or show directory |
 | cat, head, tail, wc, grep, uniq | Text viewing, line selection, counts, literal search, adjacent duplicate removal |
-| sort file | Lexical text sort; 8 KiB, 128 rows |
+| nl file, rev file | Number lines or reverse characters in each line |\n| sort file | Lexical text sort; 8 KiB, 128 rows |
 | cut -d delimiter -f N file | Select a single delimited field (1-100); pass undelimited lines through |
 | tr from to file | Translate literal characters using equal-length sets; no ranges |
 | find path [-name pattern] | Recursive FAT-name search, case-insensitive * and ? |

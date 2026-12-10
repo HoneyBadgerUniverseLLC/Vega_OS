@@ -108,3 +108,7 @@ buffer across nonblocking TLS write retries, with a ten-second deadline.
 UART warnings report TLS handshake, read and write failures without
 logging credentials or payloads. These changes address plausible
 failure paths, not a confirmed root cause. Hardware retest is pending.
+
+### Vega II workstation shell — 2026-12-10
+
+Firmware e8b295b (CI 48552964996, 1209680-byte application) flashed to Vega II; prior application and bootloader verified against flash and saved locally. Partition table and NVS untouched. Flash hashes verified. Authenticated TLS reconnected; SD mounted. Remote physical-board tests passed for write/append, sort, pipelines, create-only redirection and refusal to overwrite, session variables, mkdir/cp, find/tree, checksum, and cleanup of all test files. Owner confirmed console operation. Mapped PSRAM approximately 4.12 MB free, internal SRAM 17,808 bytes free at initial SYS. Extended stability, VGA appearance during memory stress, and remaining utilities require qualification. Vega I untouched.

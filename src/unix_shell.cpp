@@ -27,7 +27,7 @@ void* scratch(size_t size){
 #endif
 }
 
-const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq","write","append","source","status","sort","cmp","checksum","cut","tr","find","tree","set","unset","get"};
+const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq","write","append","source","status","sort","cmp","checksum","cut","tr","find","tree","set","unset","get","nl","rev"};
 bool eq(const char*a,const char*b){while(*a&&*b&&tolower((unsigned char)*a)==tolower((unsigned char)*b)){++a;++b;}return !*a&&!*b;}
 bool known(const char*s){for(auto n:names)if(eq(s,n))return true;return false;}
 bool variable_name(const char* s){
@@ -121,7 +121,7 @@ bool UnixShell::run_pipeline(const char* line,bool mounted,ShellOut f,void* ctx,
     if(count==1)return run_command(line,mounted,f,ctx,yield);
     if(quote)return fail("pipeline: unclosed quote");
     char first[INPUT];char* args[12];int n=split(stages[0],first,args);
-    const char* sources[]={"echo","pwd","ls","du","cat","head","tail","wc","grep","uniq","sort","cut","tr","find","tree","stat","checksum","date","uname","hostname","whoami","env","get","which","basename","dirname","man"};
+    const char* sources[]={"echo","pwd","ls","du","cat","head","tail","wc","grep","uniq","nl","rev","sort","cut","tr","find","tree","stat","checksum","date","uname","hostname","whoami","env","get","which","basename","dirname","man"};
     bool valid=false;if(n>0)for(auto c:sources)if(eq(args[0],c))valid=true;
     if(!valid)return fail("pipeline: read-only source required");
     enum Kind{Grep,Head,Tail,Sort,Uniq,Wc};
@@ -208,7 +208,7 @@ bool UnixShell::run(const char* line,bool mounted,ShellOut f,void* ctx,ShellYiel
     }
     if(!redirect)return run_pipeline(line,mounted,f,ctx,yield);
     if(!mounted)return fail("SD unavailable");
-    const char* read_only[]={"echo","pwd","ls","du","cat","head","tail","wc","grep","uniq","sort","cut","tr","find","tree","stat","checksum","date","uname","hostname","whoami","env","get","which","basename","dirname","man"};
+    const char* read_only[]={"echo","pwd","ls","du","cat","head","tail","wc","grep","uniq","nl","rev","sort","cut","tr","find","tree","stat","checksum","date","uname","hostname","whoami","env","get","which","basename","dirname","man"};
     bool allowed=false;for(auto cmd:read_only)if(eq(first,cmd))allowed=true;
     if(!allowed)return fail("redirection: read-only utilities only");
     char target[INPUT];char* args[12];int n=split(redirect+1,target,args);
@@ -516,7 +516,14 @@ bool UnixShell::run_command(const char*line,bool mounted,ShellOut f,void*ctx,She
             bool show=(!is("tail")||index+lines>=nl)&&(!pattern||strstr(row,pattern))&&(!is("uniq")||!have||strcmp(row,prev));
             ++index;
             if(is("uniq")){strcpy(prev,row);have=true;}
-            if(show){if(printed+len+2>8192){o.line("output limit reached");status_=1;break;}o.line(row);printed+=len+2;}
+            if(show){
+                size_t extra=0;char prefix[24]{};
+                if(is("nl")){int n=snprintf(prefix,sizeof prefix,"%5u  ",index);extra=size_t(n);}
+                if(printed+extra+len+2>8192){o.line("output limit reached");status_=1;break;}
+                if(is("rev"))std::reverse(row,row+len);
+                if(extra)o.put(prefix);
+                o.line(row);printed+=extra+len+2;
+            }
             o.tick();
         }
     }

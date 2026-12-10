@@ -2,6 +2,8 @@
 #include "fabgl.h"
 #include "storage.hpp"
 #include "network.hpp"
+#include "net_tools.hpp"
+#include "burrows.hpp"
 #include "remote.hpp"
 #include "psram_lab.hpp"
 #include "native_apps.hpp"
@@ -94,6 +96,14 @@ static void connect_prompt(bool legacy) {
 
 static void execute(char* line,bool remote=false) {
     if(unix_shell.run(line,sd_ok,shell_out,nullptr,shell_yield))return;
+    // Local-only network probes and desktop; remote SYS/IP remain available.
+    if(!remote&&network_tool(line,out))return;
+    if(!remote&&(!strcasecmp(line,"BURROWS")||!strcasecmp(line,"STARTX"))){
+        if(const char* app=run_burrows(display,term,sd_ok)){
+            char command[32];snprintf(command,sizeof command,"%s",app);execute(command,false);
+        }
+        return;
+    }
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;
 #ifdef VEGA_DIAGNOSTIC
     if(diagnostic_command(line,sd_ok,remote,out))return;
@@ -109,7 +119,7 @@ static void execute(char* line,bool remote=false) {
     if(remote_command(line,out))return;
     if(run_native_app(line,sd_ok,display,term)) return;
     if(theme_command(line,term))return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\nLocal network: ifconfig, netstat, nslookup HOST, tcpcheck IPv4 PORT, uptime\r\nDesktop: BURROWS or STARTX\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | ON | OFF | FORGET\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) {remote_command("REMOTE OFF",out);connect_prompt(false);}

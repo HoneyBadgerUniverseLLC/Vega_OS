@@ -20,3 +20,6 @@ test:
 	PYTHONDONTWRITEBYTECODE=1 python3 tests/usb_pair_test.py
 
 	PYTHONDONTWRITEBYTECODE=1 python3 tests/transfer_client_test.py
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/reversi.cpp tests/reversi_test.cpp -o .host-build/reversi_test
+	.host-build/reversi_test

@@ -13,6 +13,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+void run_reversi(fabgl::VGA16Controller&,fabgl::Terminal&);
 void run_paint(fabgl::VGA16Controller&,fabgl::Terminal&);
 namespace {
 void out(fabgl::Terminal& t,const char* s){t.write(s);remote_emit(s);}
@@ -98,7 +99,7 @@ void calendar(fabgl::Terminal& t,const char* args){
 }
 bool run_native_app(const char* line,bool sd,fabgl::VGA16Controller& display,fabgl::Terminal& t){
     if(!strcmp(line,"APPS")){
-        out(t,"VEGA APPLICATIONS\r\nTESSERA             Cellular automata\r\nCALC 12*34          Integer calculator\r\nCALENDAR 2026 12    Gregorian calendar\r\nFILES               User file list\r\nVIEW NAME.TXT       Text preview\r\nHEX NAME.BIN        Hex preview\r\nNOTES NAME.TXT      Create new text file\r\nPAINT               Pixel sketchpad\r\nSYS / PSRAM         System information\r\n");return true;
+        out(t,"VEGA APPLICATIONS\r\nTESSERA             Cellular automata\r\nCALC 12*34          Integer calculator\r\nCALENDAR 2026 12    Gregorian calendar\r\nFILES               User file list\r\nVIEW NAME.TXT       Text preview\r\nHEX NAME.BIN        Hex preview\r\nNOTES NAME.TXT      Create new text file\r\nREVERSI             Two-player board game\r\nPAINT               Pixel sketchpad\r\nSYS / PSRAM         System information\r\n");return true;
     }
     if(command(line,"CALC")){
         int64_t result=0;char b[48];if(vega::calculate(arg(line,"CALC"),result)){snprintf(b,sizeof b,"%lld\r\n",(long long)result);out(t,b);}else out(t,"CALC A +|-|*|/|% B (integer operands up to 1 billion; nonzero divisor)\r\n");return true;
@@ -107,6 +108,7 @@ bool run_native_app(const char* line,bool sd,fabgl::VGA16Controller& display,fab
     if(!strcmp(line,"FILES")){files(t,sd);return true;}
     if(command(line,"VIEW")){view(t,sd,arg(line,"VIEW"),false);return true;}
     if(command(line,"HEX")){view(t,sd,arg(line,"HEX"),true);return true;}
+    if(!strcmp(line,"REVERSI")){run_reversi(display,t);return true;}
     if(!strcmp(line,"PAINT")){run_paint(display,t);return true;}
     if(command(line,"NOTES")){note(t,sd,arg(line,"NOTES"));return true;}
     return false;
