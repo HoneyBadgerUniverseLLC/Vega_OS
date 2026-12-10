@@ -42,6 +42,13 @@ int main(){
 
 
     run("mkdir SUB");assert(fs::is_directory(root/"DATA"/"SUB"));
+    std::ofstream(root/"DATA"/"SUB"/"MATCH.TXT")<<"hello";
+    assert(run("find . -name '*.txt'").find("/DATA/SUB/MATCH.TXT")!=std::string::npos);
+    assert(run("find . -name 'M?TCH.TXT'")=="/DATA/SUB/MATCH.TXT\r\n");
+    assert(run("tree .").find("    MATCH.TXT")!=std::string::npos);
+    assert(run("find . -name '*.NO'").empty()&&sh.status()==0);
+    fs::remove(root/"DATA"/"SUB"/"MATCH.TXT");
+
     run("cd SUB");assert(run("pwd")=="/DATA/SUB\r\n");
     run("cp ../INPUT.TXT COPY.TXT");assert(fs::file_size(root/"DATA"/"SUB"/"COPY.TXT")==33);
     run("cp ../INPUT.TXT COPY.TXT");assert(output.find("exists")!=std::string::npos);

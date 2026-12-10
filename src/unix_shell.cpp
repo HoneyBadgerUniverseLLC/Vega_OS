@@ -27,7 +27,7 @@ void* scratch(size_t size){
 #endif
 }
 
-const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq","write","append","source","status","sort","cmp","checksum","cut","tr"};
+const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq","write","append","source","status","sort","cmp","checksum","cut","tr","find","tree"};
 bool eq(const char*a,const char*b){while(*a&&*b&&tolower((unsigned char)*a)==tolower((unsigned char)*b)){++a;++b;}return !*a&&!*b;}
 bool known(const char*s){for(auto n:names)if(eq(s,n))return true;return false;}
 int split(const char*s,char*b,char**a){
@@ -68,6 +68,18 @@ struct Out {ShellOut f;void*c;ShellYield y;
     void num(unsigned long long n){char b[32];snprintf(b,sizeof b,"%llu",n);put(b);}
     void tick(){if(y)y(c);}
 };
+// Literal ASCII glob: only * and ?, case-insensitive for FAT names.
+bool matchname(const char* pattern,const char* name){
+    const char* star=nullptr;const char* retry=nullptr;
+    while(*name){
+        if(*pattern=='*'){star=pattern++;retry=name;}
+        else if(*pattern=='?'||tolower((unsigned char)*pattern)==tolower((unsigned char)*name)){++pattern;++name;}
+        else if(star){pattern=star+1;name=++retry;}
+        else return false;
+    }
+    while(*pattern=='*')++pattern;
+    return !*pattern;
+}
 bool countarg(const char*s,unsigned&n){n=0;if(!*s)return false;for(;*s;++s){if(*s<'0'||*s>'9'||n>100)return false;n=n*10+unsigned(*s-'0');}return n>0&&n<=100;}
 }
 bool UnixShell::run(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield yield){
@@ -141,6 +153,54 @@ bool UnixShell::run(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield 
         sourcing_=false;status_=0;return true;
     }
     if(is("cd")){if(n>2||!path(n==2?a[1]:"/DATA",v,p)||stat(p,&st)||!S_ISDIR(st.st_mode))return msg("cd: directory unavailable");strcpy(cwd_,v);return true;}
+    if(is("find")||is("tree")){
+        const bool find=is("find");const char* pattern="*";
+        if(find){if(n!=2&&n!=4)return msg("usage: find path [-name pattern]");if(n==4){if(strcmp(a[2],"-name")||!*a[3]||strchr(a[3],'/'))return msg("invalid find pattern");pattern=a[3];}}
+        else if(n>2)return msg("usage: tree [path]");
+        if(!path(n>1?a[1]:".",v,p)||stat(p,&st)||!S_ISDIR(st.st_mode))return msg("directory unavailable");
+        constexpr unsigned MAX_DEPTH=4,MAX_ENTRIES=128;
+        struct Frame{DIR* dir;char logical[PATH];};
+        std::unique_ptr<Frame,decltype(&free)> stack(static_cast<Frame*>(scratch(sizeof(Frame)*(MAX_DEPTH+1))),free);
+        if(!stack)return msg("insufficient traversal memory");
+        Frame* frames=stack.get();frames[0].dir=opendir(p);
+        if(!frames[0].dir)return msg("directory unavailable");
+        strcpy(frames[0].logical,v);
+        unsigned depth=0,entries=0;size_t printed=0;const char* error=nullptr;
+        if(!find)o.line(v);
+        while(true){
+            errno=0;auto* e=readdir(frames[depth].dir);
+            if(!e){if(errno){error="directory read failed";break;}closedir(frames[depth].dir);frames[depth].dir=nullptr;if(!depth)break;--depth;continue;}
+            if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;
+            if(++entries>MAX_ENTRIES){error="traversal entry limit";break;}
+            char child[PATH],actual[192];
+            if(!norm(frames[depth].logical,e->d_name,child)){error="traversal path limit";break;}
+            int z=snprintf(actual,sizeof actual,"%s%s",root_,child);
+            if(z<0||size_t(z)>=sizeof actual){error="traversal path limit";break;}
+            struct stat t{};
+#ifdef ESP_PLATFORM
+            if(stat(actual,&t)){error="traversal stat failed";break;}
+#else
+            if(lstat(actual,&t)){error="traversal stat failed";break;}
+#endif
+            bool directory=S_ISDIR(t.st_mode);
+            if(!find||matchname(pattern,e->d_name)){
+                const char* label=find?child:e->d_name;
+                size_t cost=strlen(label)+2+(find?0:2*(depth+1)+unsigned(directory));
+                if(printed+cost>8192){error="output limit reached";break;}
+                if(!find)for(unsigned i=0;i<=depth;++i)o.put("  ");
+                o.safe(label);if(!find&&directory)o.put("/");o.put("\r\n");printed+=cost;
+            }
+            o.tick();
+            if(directory){
+                if(depth==MAX_DEPTH){error="traversal depth limit";break;}
+                DIR* next=opendir(actual);if(!next){error="directory unavailable";break;}
+                ++depth;frames[depth].dir=next;strcpy(frames[depth].logical,child);
+            }
+        }
+        for(unsigned i=0;i<=depth;++i)if(frames[i].dir)closedir(frames[i].dir);
+        if(error)return msg(error);
+        return true;
+    }
     if(is("ls")||is("du")){
         bool detail=is("du")||(n>1&&!strcmp(a[1],"-l"));int arg=n>1&&!strcmp(a[1],"-l")?2:1;
         if(n>arg+1||!path(n>arg?a[arg]:".",v,p))return msg("invalid path");
