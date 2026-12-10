@@ -51,6 +51,6 @@ Existing TesseraGrid and green console behavior should remain unchanged.
 
 ## Burrows first prototype
 
-BURROWS or STARTX opens a keyboard-driven 640x480 graphical launcher. Tab/WASD selects an application, Enter or 1-6 launches it, and Esc returns to the shell. One foreground application at a time; launching exits the desktop. This is not yet a window manager. Mouse and clipboard remain future work. Physical testing pending.
+BURROWS or STARTX opens a keyboard-driven graphical launcher that adapts to the actual drawable viewport (minimum 320x180). Paint likewise adapts its existing sketchpad layout (minimum 320x232). SYS and MEM report VGA signal and drawable dimensions separately. Tab/WASD selects an application, Enter or 1-6 launches it, and Esc returns to the shell. One foreground application at a time; launching exits the desktop. This is not yet a window manager. Mouse and clipboard remain future work. Physical testing pending.
 
 REVERSI is a native two-player graphical board game, with legal-move hints, scores, passing and restart. The rule engine has host tests. Local console only; hardware testing pending.

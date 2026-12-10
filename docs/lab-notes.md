@@ -112,3 +112,20 @@ failure paths, not a confirmed root cause. Hardware retest is pending.
 ### Vega II workstation shell — 2026-12-10
 
 Firmware e8b295b (CI 48552964996, 1209680-byte application) flashed to Vega II; prior application and bootloader verified against flash and saved locally. Partition table and NVS untouched. Flash hashes verified. Authenticated TLS reconnected; SD mounted. Remote physical-board tests passed for write/append, sort, pipelines, create-only redirection and refusal to overwrite, session variables, mkdir/cp, find/tree, checksum, and cleanup of all test files. Owner confirmed console operation. Mapped PSRAM approximately 4.12 MB free, internal SRAM 17,808 bytes free at initial SYS. Extended stability, VGA appearance during memory stress, and remaining utilities require qualification. Vega I untouched.
+
+
+### 2026-12-10: drawable viewport
+
+Physical operator reports PAINT and BURROWS refuse with the 640x480
+minimum while TesseraGrid renders correctly. FabGL may reduce the viewport
+height to fit internal memory while retaining the requested VGA timing.
+Added actual signal/canvas reporting to SYS and MEM and viewport-aware
+layout for Paint and Burrows. Paint remains the 32x24 sketchpad; controls
+and remote frame format unchanged. Hardware retest required. Reversi
+still has the same hardcoded minimum and needs separate qualification.
+800x600 timing is supported by FabGL; full viewport capacity is unproven.
+No mode change or flash performed.
+
+Host make test passed, including geometry bounds at 40 viewport sizes.
+Firmware compilation and physical retest remain pending; local ESP-IDF
+6.1 toolchain/container image is not installed.

@@ -47,6 +47,10 @@ static void prompt(){
     out(unix_shell.cwd());out("$ ");}
 static void print_info() {
     vega::memory_report(out);
+    fabgl::Canvas canvas(&display);
+    char video[96];
+    snprintf(video,sizeof video,"VGA signal: %dx%d | drawable: %dx%d\r\n",display.getScreenWidth(),display.getScreenHeight(),canvas.getWidth(),canvas.getHeight());
+    out(video);
     himem_report(out);
     out(sd_ok?"SD: mounted\r\n":"SD: unavailable\r\n");
 }
