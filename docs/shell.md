@@ -9,6 +9,11 @@ The shell's root is /VEGA on the SD card. Absolute and relative paths, quoted ar
 | ls [-l] [path] | Directory listing, optional type and size |
 | cd [path], pwd | Change or show directory |
 | cat, head, tail, wc, grep, uniq | Text viewing, line selection, counts, literal search, adjacent duplicate removal |
+| sort file | Lexical text sort; 8 KiB, 128 rows |
+| cut -d delimiter -f N file | Select a single delimited field (1-100); pass undelimited lines through |
+| tr from to file | Translate literal characters using equal-length sets; no ranges |
+| cmp file file | Byte comparison, first difference; 64 KiB per file |
+| checksum file | CRC-32, 64 KiB input |
 | touch, mkdir, rmdir | Create file or directory, remove empty directory |
 | cp, mv, rm -f | Copy, rename, explicitly remove a file |
 | stat, du | File size or direct directory file sizes |

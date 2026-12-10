@@ -8,6 +8,10 @@
 #include <cerrno>
 #include <cstdlib>
 #include <memory>
+#include <new>
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
+#endif
 #include <dirent.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -15,7 +19,15 @@
 namespace vega {
 namespace {
 constexpr size_t PATH=96, INPUT=192, LIMIT=65536;
-const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq","write","append","source","status"};
+void* scratch(size_t size){
+#ifdef ESP_PLATFORM
+    return heap_caps_malloc(size,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+#else
+    return malloc(size);
+#endif
+}
+
+const char* names[]={"ls","cd","pwd","cat","head","tail","wc","grep","echo","touch","mkdir","rmdir","cp","mv","rm","stat","du","date","uname","hostname","whoami","env","which","man","clear","basename","dirname","uniq","write","append","source","status","sort","cmp","checksum","cut","tr"};
 bool eq(const char*a,const char*b){while(*a&&*b&&tolower((unsigned char)*a)==tolower((unsigned char)*b)){++a;++b;}return !*a&&!*b;}
 bool known(const char*s){for(auto n:names)if(eq(s,n))return true;return false;}
 int split(const char*s,char*b,char**a){
@@ -158,6 +170,92 @@ bool UnixShell::run(const char*line,bool mounted,ShellOut f,void*ctx,ShellYield 
         if(is("rm"))return regular(p,st)&&unlink(p)==0?true:msg("rm: regular file required");
         if(stat(p,&st)==0)return S_ISREG(st.st_mode)?true:msg("touch: not a file");
         int fd=open(p,O_WRONLY|O_CREAT|O_EXCL,0666);if(fd<0)return msg("touch failed");return close(fd)==0?true:msg("touch close failed");
+    }
+    if(is("cmp")){
+        char v2[PATH],p2[192];struct stat other{};
+        if(n!=3||!path(a[1],v,p)||!path(a[2],v2,p2)||!regular(p,st)||!regular(p2,other))return msg("usage: cmp file file");
+        if(st.st_size>static_cast<off_t>(LIMIT)||other.st_size>static_cast<off_t>(LIMIT))return msg("cmp: 64 KiB limit");
+        FILE* left=fopen(p,"rb");if(!left)return msg("cmp: open failed");
+        FILE* right=fopen(p2,"rb");if(!right){fclose(left);return msg("cmp: open failed");}
+        size_t offset=0;bool different=false;int x,y;
+        do {x=fgetc(left);y=fgetc(right);if(x!=y){different=true;break;}if(x!=EOF){if(++offset>LIMIT){fclose(left);fclose(right);return msg("cmp: input limit");}if(!(offset%512))o.tick();}}while(x!=EOF);
+        bool error=ferror(left)||ferror(right);fclose(left);fclose(right);
+        if(error)return msg("cmp: read failed");
+        if(different){status_=1;o.put("files differ at byte ");o.num(offset+1);o.put("\r\n");}
+        return true;
+    }
+    if(is("checksum")){
+        if(n!=2||!path(a[1],v,p)||!regular(p,st))return msg("usage: checksum file");
+        if(st.st_size>static_cast<off_t>(LIMIT))return msg("checksum: 64 KiB limit");
+        FILE* in=fopen(p,"rb");if(!in)return msg("checksum: open failed");
+        unsigned crc=0xffffffffu;size_t count=0;int c;
+        while((c=fgetc(in))!=EOF){if(++count>LIMIT){fclose(in);return msg("checksum: input limit");}crc^=unsigned(c);for(int bit=0;bit<8;++bit)crc=(crc>>1)^((crc&1)?0xedb88320u:0u);if(!(count%512))o.tick();}
+        bool error=ferror(in);fclose(in);if(error)return msg("checksum: read failed");
+        char hex[16];snprintf(hex,sizeof hex,"%08x",crc^0xffffffffu);o.put(hex);o.put("  ");return info(v);
+    }
+    if(is("sort")){
+        if(n!=2||!path(a[1],v,p)||!regular(p,st))return msg("usage: sort file");
+        constexpr size_t MAX=8192, ROWS=128;
+        if(st.st_size>static_cast<off_t>(MAX))return msg("sort: 8 KiB input limit");
+        std::unique_ptr<char,decltype(&free)> data(static_cast<char*>(scratch(MAX+1)),free);
+        std::unique_ptr<char*,decltype(&free)> rows(static_cast<char**>(scratch(sizeof(char*)*ROWS)),free);
+        if(!data||!rows)return msg("sort: insufficient memory");
+        FILE* in=fopen(p,"rb");if(!in)return msg("sort: open failed");
+        size_t len=fread(data.get(),1,MAX+1,in);bool error=ferror(in);fclose(in);
+        if(error||len>MAX)return msg("sort: read failed or input limit");
+        data.get()[len]=0;size_t count=0,start=0;
+        for(size_t i=0;i<=len;++i){
+            if(i<len&&data.get()[i]!='\n'){unsigned char c=data.get()[i];if(c!='\t'&&c!='\r'&&(c<32||c>126))return msg("sort: invalid text");continue;}
+            if(i==len&&i==start)break;
+            if(count==ROWS||i-start>255)return msg("sort: line limit");
+            data.get()[i]=0;if(i>start&&data.get()[i-1]=='\r')data.get()[i-1]=0;
+            rows.get()[count++]=data.get()+start;start=i+1;o.tick();
+        }
+        std::sort(rows.get(),rows.get()+count,[](const char* a,const char* b){return strcmp(a,b)<0;});
+        size_t printed=0;for(size_t i=0;i<count;++i){printed+=strlen(rows.get()[i])+2;if(printed>8192)return msg("sort: output limit");o.line(rows.get()[i]);o.tick();}
+        return true;
+    }
+    if(is("cut")||is("tr")){
+        bool cut=is("cut");unsigned field=0;char delimiter=0;
+        const char* from=nullptr;const char* to=nullptr;
+        if(cut){
+            if(n!=6||strcmp(a[1],"-d")||strlen(a[2])!=1||strcmp(a[3],"-f")||!countarg(a[4],field))
+                return msg("usage: cut -d delimiter -f field file");
+            delimiter=a[2][0];
+        }else{
+            if(n!=4||!*a[1]||strlen(a[1])!=strlen(a[2]))return msg("usage: tr from to file (equal length)");
+            from=a[1];to=a[2];
+            for(size_t i=0;from[i];++i)if(strchr(from+i+1,from[i]))return msg("tr: duplicate source character");
+        }
+        if(!path(a[cut?5:3],v,p)||!regular(p,st))return msg("regular file required");
+        if(st.st_size>static_cast<off_t>(LIMIT))return msg("utility input limit: 64 KiB");
+        FILE* in=fopen(p,"rb");if(!in)return msg("open failed");
+        char row[256];size_t len=0,bytes=0,printed=0;int c;
+        auto emit=[&](){
+            if(len&&row[len-1]=='\r')--len;
+            row[len]=0;char* result=row;
+            if(cut){
+                if(strchr(row,delimiter)){
+                    for(unsigned i=1;i<field;++i){char* next=strchr(result,delimiter);if(!next){result=row+len;break;}result=next+1;}
+                    char* end=strchr(result,delimiter);if(end)*end=0;
+                }
+            }else{
+                for(size_t i=0;i<len;++i){const char* match=strchr(from,row[i]);if(match)row[i]=to[match-from];}
+            }
+            size_t count=strlen(result)+2;if(printed+count>8192)return false;
+            o.line(result);printed+=count;len=0;return true;
+        };
+        const char* error=nullptr;
+        while((c=fgetc(in))!=EOF){
+            if(++bytes>LIMIT){error="utility input limit";break;}
+            if(c=='\n'){if(!emit()){error="output limit reached";break;}}
+            else if(c==0||len==255){error="invalid text or line exceeds 255 bytes";break;}
+            else row[len++]=char(c);
+            if(!(bytes%512))o.tick();
+        }
+        if(!error&&ferror(in))error="read error";
+        if(!error&&len&&!emit())error="output limit reached";
+        fclose(in);if(error)return msg(error);return true;
     }
     unsigned lines=10;int arg=1;const char*pattern=nullptr;
     if((is("head")||is("tail"))&&n>1&&!strcmp(a[1],"-n")){if(n<4||!countarg(a[2],lines))return msg("line count must be 1-100");arg=3;}

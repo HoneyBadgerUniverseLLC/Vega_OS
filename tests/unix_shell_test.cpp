@@ -23,6 +23,24 @@ int main(){
     assert(run("grep gamma INPUT.TXT")=="gamma\r\n");
     assert(run("uniq INPUT.TXT")=="alpha beta\r\ngamma\r\nomega\r\n");
     assert(run("wc INPUT.TXT").find("3 6 33 ")==0);
+    std::ofstream(root/"DATA"/"SORT.TXT")<<"zeta\r\nalpha\nbeta";
+    assert(run("sort SORT.TXT")=="alpha\r\nbeta\r\nzeta\r\n");
+    std::ofstream(root/"DATA"/"CRC.TXT")<<"123456789";
+    assert(run("checksum CRC.TXT")=="cbf43926  /DATA/CRC.TXT\r\n");
+    assert(run("cmp CRC.TXT CRC.TXT").empty()&&sh.status()==0);
+    assert(run("cmp CRC.TXT SORT.TXT").find("byte 1")!=std::string::npos&&sh.status()!=0);
+    std::ofstream(root/"DATA"/"BIG.TXT")<<std::string(8193,'x');
+    assert(run("sort BIG.TXT").find("limit")!=std::string::npos&&sh.status()!=0);
+    std::ofstream(root/"DATA"/"FIELDS.TXT")<<"a,b,c\nplain\r\nx,,z\nx,y";
+    assert(run("cut -d , -f 2 FIELDS.TXT")=="b\r\nplain\r\n\r\ny\r\n");
+    assert(run("cut -d , -f 3 FIELDS.TXT")=="c\r\nplain\r\nz\r\n\r\n");
+    assert(run("tr abc ABC FIELDS.TXT")=="A,B,C\r\nplAin\r\nx,,z\r\nx,y\r\n");
+    run("tr aa BC FIELDS.TXT");assert(sh.status()!=0);
+    run("cut -d , -f 0 FIELDS.TXT");assert(sh.status()!=0);
+    std::ofstream(root/"DATA"/"BIN.TXT",std::ios::binary).write("a\0b",3);
+    run("tr a b BIN.TXT");assert(sh.status()!=0);
+
+
     run("mkdir SUB");assert(fs::is_directory(root/"DATA"/"SUB"));
     run("cd SUB");assert(run("pwd")=="/DATA/SUB\r\n");
     run("cp ../INPUT.TXT COPY.TXT");assert(fs::file_size(root/"DATA"/"SUB"/"COPY.TXT")==33);
