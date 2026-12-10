@@ -1,12 +1,16 @@
 CXX ?= c++
 SWIFTC ?= swiftc
-.PHONY: test keychain-store
+HOST_OS := $(shell uname -s)
+.PHONY: test
+ifeq ($(HOST_OS),Darwin)
+.PHONY: keychain-store
 keychain-store: .host-build/vega-keychain-store
 .host-build/vega-keychain-store: tools/vega_keychain_store.swift
 	mkdir -p .host-build
-	$(SWIFTC) -O tools/vega_keychain_store.swift -o .host-build/vega-keychain-store
-
+	$(SWIFTC) -O tools/vega_keychain_store.swift -o $@
 test: keychain-store
+endif
+test:
 	mkdir -p .host-build
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/protocol.cpp tests/protocol_test.cpp -o .host-build/protocol_test
 	.host-build/protocol_test
@@ -29,6 +33,9 @@ test: keychain-store
 
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/reversi.cpp tests/reversi_test.cpp -o .host-build/reversi_test
 	.host-build/reversi_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude tests/life_stripe_test.cpp -o .host-build/life_stripe_test
+	.host-build/life_stripe_test
 
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Imain tests/graphics_layout_test.cpp -o .host-build/graphics_layout_test
 	.host-build/graphics_layout_test

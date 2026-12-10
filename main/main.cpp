@@ -5,6 +5,7 @@
 #include "storage.hpp"
 #include "network.hpp"
 #include "net_tools.hpp"
+#include "life_stripe.hpp"
 #include "burrows.hpp"
 #include "remote.hpp"
 #include "psram_lab.hpp"
@@ -118,15 +119,22 @@ static void execute(char* line,bool remote=false) {
     if(remote){
         // Explicit allowlist: no credential prompts, reset, network reconfiguration,
         // or remote service administration from the network.
-        const char* allowed[]={"APPS","CALC","CALENDAR","FILES","VIEW","HEX","NOTES","PAINT","TESSERA","TESSERAGRID","SYS","MEM","PSRAM","HIMEM","IP","WIFI STATUS","VER","HELP","DIR","BOOT","HELLO"};
+        const char* allowed[]={"HBLIFE","APPS","CALC","CALENDAR","FILES","VIEW","HEX","NOTES","PAINT","TESSERA","TESSERAGRID","SYS","MEM","PSRAM","HIMEM","IP","WIFI STATUS","VER","HELP","DIR","BOOT","HELLO"};
         bool ok=false;
         for(auto name:allowed){size_t n=strlen(name);if(!strncmp(line,name,n)&&(line[n]==0||line[n]==' ')){ok=true;break;}}
         if(!ok||!strcmp(line,"PSRAM TEST")||!strcmp(line,"HIMEM TEST")){out("Remote: command unavailable.\r\n");return;}
     }
+    if(!strcmp(line,"HBLIFE")||!strncmp(line,"HBLIFE ",7)){
+        char result[17];
+        if(!vega::life_stripe(line[6]?line+7:"",result)){
+            out("Usage: HBLIFE HEX (3-10 packed rows, including halos)\r\n");return;
+        }
+        out("HBLIFE ");out(result);out("\r\n");return;
+    }
     if(remote_command(line,out))return;
     if(run_native_app(line,sd_ok,display,term)) return;
     if(theme_command(line,term))return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\nLocal network: ifconfig, netstat, nslookup HOST, tcpcheck IPv4 PORT, uptime\r\nDesktop: BURROWS or STARTX | MOUSE | BT HELP\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\nLocal network: ifconfig, netstat, nslookup HOST, tcpcheck IPv4 PORT, uptime\r\nDesktop: BURROWS or STARTX | MOUSE | BT HELP\r\nHBLIFE HEX: fixed-edge Life stripe\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | ON | OFF | FORGET\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) {remote_command("REMOTE OFF",out);connect_prompt(false);}
@@ -136,7 +144,7 @@ static void execute(char* line,bool remote=false) {
     else if(!strcmp(line,"WIFI OFF")) {remote_command("REMOTE OFF",out);wifi_off(out);}
     else if(!strcmp(line,"WIFI STATUS")||!strcmp(line,"IP")) wifi_status(out);
     else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio: startup chime (experimental).\r\n");out(vega::mouse_ready()?"PS/2 mouse: detected\r\n":"PS/2 mouse: not detected\r\n");bluetooth_status(out);}
-    else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-dev | ESP32 | Honey Badger Universe LLC\r\n");
+    else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-next | ESP32 | Honey Badger Universe LLC\r\n");
     else if(!strcmp(line,"MOUSE")) out(vega::mouse_ready()?"PS/2 mouse detected; try BURROWS or PAINT.\r\n":"PS/2 mouse not detected; connect while powered off and reboot.\r\n");
     else if(!strcmp(line,"CHIME")) play_startup_chime();
     else if(!strcmp(line,"HEADER")) show_boot_header(display,term);
