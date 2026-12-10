@@ -83,11 +83,13 @@ bool diagnostic_command(const char* line,bool sd,bool remote,VegaOutput out){
     if(!strcmp(line,"DIAG")||!strcmp(line,"DIAG STATUS")){report(sd,out);return true;}
     if(remote){out("Diagnostic stress tests require the physical console.\r\n");return true;}
     if(!strcmp(line,"DIAG RAM")){psram_test(out);himem_test(out);return true;}
+    if(!strcmp(line,"DIAG MAPPED")){psram_test(out);return true;}
+    if(!strcmp(line,"DIAG BANKED")){himem_test(out);return true;}
     if(!strcmp(line,"DIAG HEAP")){
         out(heap_caps_check_integrity_all(false)?"HEAP CHECK: PASS\r\n":"HEAP CHECK: FAIL\r\n");return true;
     }
     if(!strcmp(line,"DIAG SD")){sd_test(sd,out);return true;}
-    out("DIAG STATUS | RAM | HEAP | SD\r\n");
+    out("DIAG STATUS | RAM | MAPPED | BANKED | HEAP | SD\r\n");
     out("For VGA/keyboard/audio: use HEADER, type HELP, then CHIME.\r\n");
     return true;
 }

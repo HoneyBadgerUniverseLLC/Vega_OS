@@ -55,8 +55,8 @@ The Mac remote console uses persistent TLS pairing and shares the physical foreg
 
 Vega I (VEGA-01) is the known-good everyday system. Vega II (VEGA-02)
 is the diagnostic, prototyping and hardware qualification system. Both
-boards have been located and were purchased in the same order. Verify
-Vega II's revision, flash, PSRAM, MAC address and USB port independently
+boards have been located and were purchased in the same order. Vega II is the original attached board. Verify
+Vega I's revision, flash, PSRAM, MAC address and USB port independently
 before flashing. Keep separate SD cards, network identities and pairing
 credentials. Qualify experimental changes on Vega II before promoting
 them to Vega I. The second board has not yet been qualified.

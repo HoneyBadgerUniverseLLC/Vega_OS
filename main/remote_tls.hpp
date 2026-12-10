@@ -9,4 +9,5 @@ void tls_disconnect();
 // Return 1 for success, 0 for retry, -1 for failure.
 int tls_handshake();
 int tls_read(unsigned char* dst, size_t len);
-bool tls_write(const char* data, size_t len);
+// Positive bytes written, zero for retry, negative for failure.
+int tls_write(const char* data, size_t len);

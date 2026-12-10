@@ -10,6 +10,7 @@ import os
 import pathlib
 import re
 import tempfile
+import time
 import select
 import socket
 import ssl
@@ -91,7 +92,6 @@ class TLSTransport:
             self.raw.sendall(self.outgoing.read())
 
     def _operate(self, operation):
-        import time
         deadline = time.monotonic() + 10
         while True:
             try:
@@ -117,6 +117,26 @@ class TLSTransport:
         while data:
             n = self._operate(lambda: self.tls.write(data))
             data = data[n:]
+
+    def wait_closed(self, timeout=2):
+        """Wait briefly for the server to close TCP after authenticated QUIT."""
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([self.raw], [], [], remaining)[0]:
+                return False
+            if not self.raw.recv(4096):
+                return True
+
+
+def finish_session(console):
+    # Old firmware closes on QUIT without a response. Do not replay commands
+    # or report an already completed operation as failed if teardown fails.
+    try:
+        console.send("QUIT")
+        console.sock.wait_closed()
+    except (OSError, EOFError):
+        pass
 
 
 def readable(transport, timeout):
@@ -362,20 +382,23 @@ def main():
             if args.put or args.get:
                 count = upload(console, *args.put) if args.put else download(console, *args.get)
                 print(f"Transferred {count} bytes.")
+                finish_session(console)
                 return 0
             if args.command:
-                return 0 if console.run(" ".join(args.command)) else 1
+                result = console.run(" ".join(args.command))
+                if args.tls:
+                    finish_session(console)
+                return 0 if result else 1
             print("Vega remote console. Type exit to disconnect; Ctrl-] exits a running session.")
             while True:
                 cmd = input("vega> ").strip()
                 if cmd.lower() == "exit":
                     if args.tls:
-                        try:
-                            console.send("QUIT")
-                        except (OSError, EOFError):
-                            pass
+                        finish_session(console)
                     return 0
                 if cmd and not console.run(cmd):
+                    if args.tls:
+                        finish_session(console)
                     return 1
     except (OSError, ValueError, EOFError, KeyboardInterrupt) as exc:
         print(f"Remote console: {exc or 'disconnected'}", file=sys.stderr)

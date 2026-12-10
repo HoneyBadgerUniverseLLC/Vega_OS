@@ -94,3 +94,17 @@ succeeded, but download and reconnect attempts failed. Serial monitor
 opening coincided with a reboot; subsequent TLS DIAG and listing worked.
 Cause of disconnect not established. Do not promote this build as golden.
 Local-only DIAG RAM/HEAP/SD remain to be exercised at the physical console.
+
+### Vega II follow-up (2026-12-09)
+
+Physical console report: mapped PSRAM, banked PSRAM, heap integrity and
+SD read/write all passed. The VGA display became scrambled during the
+combined RAM test. The failing phase and cause have not been established.
+DIAG MAPPED and DIAG BANKED now allow independent reproduction.
+
+The remote client now sends QUIT after completed one-shot operations and
+waits briefly for the peer to close. Transfer replies retain their
+buffer across nonblocking TLS write retries, with a ten-second deadline.
+UART warnings report TLS handshake, read and write failures without
+logging credentials or payloads. These changes address plausible
+failure paths, not a confirmed root cause. Hardware retest is pending.
