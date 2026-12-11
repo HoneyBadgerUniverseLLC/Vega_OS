@@ -171,3 +171,16 @@ the selected background, then restores the requested cursor state. This also
 covers unoccupied pixel margins. The host suite passed, including validation
 of every possible saved theme byte. ESP32 build and physical color, redraw,
 scroll, app-return and reboot qualification are pending.
+
+### Follow-up: terminal paint state ownership
+Operator's photo after flashing 4ddf45a shows cyan text on white character
+cells over a dark background, including the boot header. The pinned FabGL2
+2.0.0 source uses shared display paint state, and Terminal::clear dispatches
+to a character-region erase rather than int_clear. The boot header left
+its own pen and brush active. The header now restores the terminal palette;
+FabGL's clear command calls int_clear with the terminal background, and
+its draw, erase and vertical scroll paths explicitly select terminal colors.
+Green is selected at every boot; alternate themes are session-only. No NVS
+erase is needed. The pinned-source patch was checked for applicability and
+idempotence. Host tests passed; firmware CI and physical rendering/scroll
+qualification remain pending. Do not promote to production Vega yet.

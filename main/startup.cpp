@@ -113,6 +113,7 @@ void show_boot_header(vega::Display& display, fabgl::Terminal& term) {
             rect(cv,80+(i*6+c)*3+1,9+r*3+1,3,3,C::Blue);
             rect(cv,80+(i*6+c)*3,9+r*3,3,3,C::BrightWhite);
         }
+    cv.setBrushColor(C::Black);
     cv.setPenColor(C::BrightYellow);
     cv.drawText(80,34,"HONEY BADGER UNIVERSE LLC");
     if(width>=600){
@@ -127,6 +128,7 @@ void show_boot_header(vega::Display& display, fabgl::Terminal& term) {
     cv.setPenColor(C::Cyan);
     cv.drawRectangle(8,57,width-9,58);
     cv.waitCompletion(false);
+    theme_restore(term);
     term.enableCursor(true);
     ESP_LOGI("vega","Compact boot header drawn");
 }
