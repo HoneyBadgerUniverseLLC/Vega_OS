@@ -33,6 +33,8 @@ and supports PS/2 mouse clicks for placing pieces. SYS/MEM report both
 timing dimensions and actual canvas dimensions. No full-frame allocation
 or monitor compatibility is promised by the requested timing alone.
 
-Use THEME SINCLAIR for black text on white. Theme changes and CLS use the
-native full-screen clear, not scroll-driven recoloring. Stored theme
-selection continues to survive reboot.
+GREEN (green on black) is the factory default. THEME DEFAULT restores
+it; THEME SINCLAIR selects black on bright white. Existing valid saved
+preferences survive firmware upgrades and reboot. Theme changes and CLS
+clear the glyph map and explicitly repaint the full drawable canvas,
+including margins, with the selected background.

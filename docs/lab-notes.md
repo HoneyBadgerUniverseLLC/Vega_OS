@@ -162,3 +162,12 @@ palette clicks work. Reversi still refused with the old 640x480 check.
 Replaced the fixed geometry with a bounded board and side panel derived
 from actual canvas size; added mouse placement and host geometry tests.
 Reversi still needs target compilation and physical qualification.
+
+### Green default and Sinclair full-canvas repaint
+Green is the factory fallback; existing valid NVS theme IDs are preserved.
+THEME DEFAULT selects and saves Green. The full-screen theme clear now hides
+the cursor, clears terminal glyph cells, fills the full drawable canvas with
+the selected background, then restores the requested cursor state. This also
+covers unoccupied pixel margins. The host suite passed, including validation
+of every possible saved theme byte. ESP32 build and physical color, redraw,
+scroll, app-return and reboot qualification are pending.

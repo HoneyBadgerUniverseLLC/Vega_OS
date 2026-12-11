@@ -87,7 +87,7 @@ void show_splash(vega::Display& display,bool sd_ok) {
 void show_boot_header(vega::Display& display, fabgl::Terminal& term) {
     fabgl::Canvas cv(&display);
     term.enableCursor(false);
-    theme_clear(term);
+    theme_clear(term,false);
     const int rows=term.getRows();
     const int height=cv.getHeight(), width=cv.getWidth();
     if(rows<10||height<160||width<400) {

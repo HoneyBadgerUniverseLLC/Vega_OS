@@ -42,3 +42,6 @@ test:
 
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Imain tests/pointer_test.cpp -o .host-build/pointer_test
 	.host-build/pointer_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude tests/theme_policy_test.cpp -o .host-build/theme_policy_test
+	.host-build/theme_policy_test
