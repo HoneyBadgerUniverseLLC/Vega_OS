@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "fabgl.h"
+#include "video_profile.hpp"
 #include "console_theme.hpp"
 #include "soundgen.h"
 #include "esp_log.h"
@@ -43,7 +43,7 @@ constexpr unsigned char wordmark[][7] = {
     {15,16,16,14,1,1,30} // S
 };
 }
-void show_splash(fabgl::VGA16Controller& display,bool sd_ok) {
+void show_splash(vega::Display& display,bool sd_ok) {
     fabgl::Canvas cv(&display);
     int w=cv.getWidth(),h=cv.getHeight();
     cv.setBrushColor(C::Black);cv.clear();
@@ -84,10 +84,10 @@ void show_splash(fabgl::VGA16Controller& display,bool sd_ok) {
 // Draw into reserved terminal rows after the terminal has finished clearing.
 // This is a boot banner, not a pinned status bar: normal terminal scrolling
 // and full-screen applications may replace it.
-void show_boot_header(fabgl::VGA16Controller& display, fabgl::Terminal& term) {
+void show_boot_header(vega::Display& display, fabgl::Terminal& term) {
     fabgl::Canvas cv(&display);
     term.enableCursor(false);
-    theme_clear(term);
+    theme_clear(term,false);
     const int rows=term.getRows();
     const int height=cv.getHeight(), width=cv.getWidth();
     if(rows<10||height<160||width<400) {
@@ -113,6 +113,7 @@ void show_boot_header(fabgl::VGA16Controller& display, fabgl::Terminal& term) {
             rect(cv,80+(i*6+c)*3+1,9+r*3+1,3,3,C::Blue);
             rect(cv,80+(i*6+c)*3,9+r*3,3,3,C::BrightWhite);
         }
+    cv.setBrushColor(C::Black);
     cv.setPenColor(C::BrightYellow);
     cv.drawText(80,34,"HONEY BADGER UNIVERSE LLC");
     if(width>=600){
@@ -127,6 +128,7 @@ void show_boot_header(fabgl::VGA16Controller& display, fabgl::Terminal& term) {
     cv.setPenColor(C::Cyan);
     cv.drawRectangle(8,57,width-9,58);
     cv.waitCompletion(false);
+    theme_restore(term);
     term.enableCursor(true);
     ESP_LOGI("vega","Compact boot header drawn");
 }

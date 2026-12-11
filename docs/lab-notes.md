@@ -112,3 +112,75 @@ failure paths, not a confirmed root cause. Hardware retest is pending.
 ### Vega II workstation shell — 2026-12-10
 
 Firmware e8b295b (CI 48552964996, 1209680-byte application) flashed to Vega II; prior application and bootloader verified against flash and saved locally. Partition table and NVS untouched. Flash hashes verified. Authenticated TLS reconnected; SD mounted. Remote physical-board tests passed for write/append, sort, pipelines, create-only redirection and refusal to overwrite, session variables, mkdir/cp, find/tree, checksum, and cleanup of all test files. Owner confirmed console operation. Mapped PSRAM approximately 4.12 MB free, internal SRAM 17,808 bytes free at initial SYS. Extended stability, VGA appearance during memory stress, and remaining utilities require qualification. Vega I untouched.
+
+
+### 2026-12-10: drawable viewport
+
+Physical operator reports PAINT and BURROWS refuse with the 640x480
+minimum while TesseraGrid renders correctly. FabGL may reduce the viewport
+height to fit internal memory while retaining the requested VGA timing.
+Added actual signal/canvas reporting to SYS and MEM and viewport-aware
+layout for Paint and Burrows. Paint remains the 32x24 sketchpad; controls
+and remote frame format unchanged. Hardware retest required. Reversi
+still has the same hardcoded minimum and needs separate qualification.
+800x600 timing is supported by FabGL; full viewport capacity is unproven.
+No mode change or flash performed.
+
+Host make test passed, including geometry bounds at 40 viewport sizes.
+Firmware compilation and physical retest remain pending; local ESP-IDF
+6.1 toolchain/container image is not installed.
+
+### VGA profiles
+Default VGA Classic retains the known 640x480 timing and 16-color controller.
+Burrows uses gray panels, dark blue selection and teal background. Paint
+accepts sixteen ink values, with matching Mac client preview. Build-time
+experimental 8-, 4- and 2-color controllers are separate selections;
+no live controller switching, no flash or NVS change. Host and firmware
+verification results must be recorded separately.
+
+### Sinclair terminal redraw
+Operator reports switching to Sinclair leaves old background until scrolling.
+Theme changes now drain queued drawing, reset attributes and scrolling region,
+apply the new default colors, and use the FabGL native full canvas/glyph-map
+clear before printing the next prompt. Sinclair uses black on bright white.
+CLS uses the same theme-aware clear. Actual board behavior is not yet tested.
+
+Host regression suite passed, including sixteen-ink remote preview.
+ESP-IDF firmware build and physical validation remain pending.
+
+
+### PS/2 mouse and Bluetooth lab
+Added dual PS/2 initialization, mouse presence reporting, bounded pointer
+coordinates, desktop click selection and Paint pointer drawing. Optional
+NimBLE profile provides local-only opt-in passive discovery with a
+provisional heap guard, not paired HID or Classic support. Host tests
+cover pointer bounds and hit testing; firmware and hardware checks pending.
+
+## 2026-12-10: VGA Classic physical check
+Firmware 6f2ef19: operator confirmed Paint draws with PS/2 mouse and
+palette clicks work. Reversi still refused with the old 640x480 check.
+Replaced the fixed geometry with a bounded board and side panel derived
+from actual canvas size; added mouse placement and host geometry tests.
+Reversi still needs target compilation and physical qualification.
+
+### Green default and Sinclair full-canvas repaint
+Green is the factory fallback; existing valid NVS theme IDs are preserved.
+THEME DEFAULT selects and saves Green. The full-screen theme clear now hides
+the cursor, clears terminal glyph cells, fills the full drawable canvas with
+the selected background, then restores the requested cursor state. This also
+covers unoccupied pixel margins. The host suite passed, including validation
+of every possible saved theme byte. ESP32 build and physical color, redraw,
+scroll, app-return and reboot qualification are pending.
+
+### Follow-up: terminal paint state ownership
+Operator's photo after flashing 4ddf45a shows cyan text on white character
+cells over a dark background, including the boot header. The pinned FabGL2
+2.0.0 source uses shared display paint state, and Terminal::clear dispatches
+to a character-region erase rather than int_clear. The boot header left
+its own pen and brush active. The header now restores the terminal palette;
+FabGL's clear command calls int_clear with the terminal background, and
+its draw, erase and vertical scroll paths explicitly select terminal colors.
+Green is selected at every boot; alternate themes are session-only. No NVS
+erase is needed. The pinned-source patch was checked for applicability and
+idempotence. Host tests passed; firmware CI and physical rendering/scroll
+qualification remain pending. Do not promote to production Vega yet.

@@ -36,3 +36,18 @@ test:
 
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude tests/life_stripe_test.cpp -o .host-build/life_stripe_test
 	.host-build/life_stripe_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Imain tests/graphics_layout_test.cpp -o .host-build/graphics_layout_test
+	.host-build/graphics_layout_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Imain tests/pointer_test.cpp -o .host-build/pointer_test
+	.host-build/pointer_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude tests/theme_policy_test.cpp -o .host-build/theme_policy_test
+	.host-build/theme_policy_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude tests/rfb_wire_test.cpp -o .host-build/rfb_wire_test
+	.host-build/rfb_wire_test
+
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Itests/vnc_stubs -Imain -Iinclude main/vnc_lab.cpp tests/vnc_session_test.cpp -o .host-build/vnc_session_test
+	.host-build/vnc_session_test
