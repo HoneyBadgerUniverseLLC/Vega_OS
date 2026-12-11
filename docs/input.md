@@ -46,3 +46,16 @@ Do not start a wireless keyboard emulator that sends input to the Mac
 without deliberate pairing and user-controlled activation. Keep protocol
 and physical tests separate. No Bluetooth connection or I/O reassignment
 has been qualified yet.
+
+## Dual-mode Bluetooth qualification candidate
+
+The optional `sdkconfig.dual-bt.defaults` uses Bluedroid for both Classic
+Bluetooth (BR/EDR) and BLE. It is separate from the standard, diagnostic,
+and NimBLE-only profiles. `BT ON` initializes both radio modes, `BT CLASSIC`
+starts Classic inquiry, `BT BLE` / `BT SCAN` starts bounded passive BLE
+scanning, and `BT STOP` requests cancellation. `BT STATUS` reports counts.
+No device connection, HID, SPP, audio, bonding, or discoverable service is
+claimed. The radio starts off; no network commands can enable it.
+The provisional memory guard may refuse the current VGA configuration;
+measure heap and display/network stability before adjusting it. Build and
+physical tests are outstanding. Do not flash in place of accepted firmware.

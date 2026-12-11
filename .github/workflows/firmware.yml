@@ -11,6 +11,7 @@ on:
         options:
           - standard
           - diagnostic
+          - dual-bluetooth
         default: standard
       video_profile:
         description: Video profile (experimental except classic)
@@ -37,11 +38,13 @@ jobs:
         run: |
           flag=OFF
           if [ "$PROFILE" = diagnostic ]; then flag=ON; fi
-          docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1 bash -c "idf.py -DVEGA_DIAGNOSTIC=$flag -DVEGA_VIDEO_PROFILE=$VIDEO_PROFILE reconfigure && python tools/patch_fabgl.py && idf.py build"
+          defaults=sdkconfig.defaults
+          if [ "$PROFILE" = dual-bluetooth ]; then defaults="sdkconfig.defaults;sdkconfig.dual-bt.defaults"; fi
+          docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1 bash -c "idf.py -DSDKCONFIG_DEFAULTS=\"$defaults\" -DVEGA_DIAGNOSTIC=$flag -DVEGA_VIDEO_PROFILE=$VIDEO_PROFILE reconfigure && python tools/patch_fabgl.py && idf.py build"
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.profile == 'diagnostic' && 'vega-ii-diagnostic-firmware' || 'vega-esp32-firmware' }}${{ inputs.video_profile && inputs.video_profile != 'classic' && format('-{0}', inputs.video_profile) || '' }}
+          name: ${{ inputs.profile == 'diagnostic' && 'vega-ii-diagnostic-firmware' || inputs.profile == 'dual-bluetooth' && 'vega-dual-bluetooth-lab' || 'vega-esp32-firmware' }}${{ inputs.video_profile && inputs.video_profile != 'classic' && format('-{0}', inputs.video_profile) || '' }}
           path: |
             build/*.bin
             build/bootloader/bootloader.bin
