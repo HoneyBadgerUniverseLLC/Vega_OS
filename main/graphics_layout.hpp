@@ -18,4 +18,17 @@ struct DesktopLayout {
 inline DesktopLayout desktop_layout(int w,int h) {
     return {w,h,(w-24)/2,(h-96)/3};
 }
+struct ReversiLayout {
+    int left,top,cell,panel;
+    bool valid() const {return cell>=16;}
+    int square_at(int x,int y) const {
+        if(!valid()||x<left||y<top||x>=left+8*cell||y>=top+8*cell)return -1;
+        return ((y-top)/cell)*8+(x-left)/cell;
+    }
+};
+inline ReversiLayout reversi_layout(int w,int h) {
+    if(w<320||h<232)return {0,0,0,0};
+    int cell=std::min({(w-144)/8,(h-36)/8,64});
+    return {8,28,cell,16+8*cell};
+}
 }

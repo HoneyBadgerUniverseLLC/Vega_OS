@@ -28,7 +28,8 @@ The same app interfaces accept the selected controller. Lower-color
 profiles quantize application colors; contrast, palette legibility, Wi-Fi,
 TLS, monitor sync and actual drawable height must be tested independently.
 The console is not a full window manager and there is no live mode switching.
-Reversi still requires a 640x480 drawable viewport. SYS/MEM report both
+Reversi scales its board to the actual drawable viewport (minimum 320x232)
+and supports PS/2 mouse clicks for placing pieces. SYS/MEM report both
 timing dimensions and actual canvas dimensions. No full-frame allocation
 or monitor compatibility is promised by the requested timing alone.
 

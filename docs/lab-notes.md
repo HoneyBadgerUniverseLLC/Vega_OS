@@ -155,3 +155,10 @@ coordinates, desktop click selection and Paint pointer drawing. Optional
 NimBLE profile provides local-only opt-in passive discovery with a
 provisional heap guard, not paired HID or Classic support. Host tests
 cover pointer bounds and hit testing; firmware and hardware checks pending.
+
+## 2026-12-10: VGA Classic physical check
+Firmware 6f2ef19: operator confirmed Paint draws with PS/2 mouse and
+palette clicks work. Reversi still refused with the old 640x480 check.
+Replaced the fixed geometry with a bounded board and side panel derived
+from actual canvas size; added mouse placement and host geometry tests.
+Reversi still needs target compilation and physical qualification.
