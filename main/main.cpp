@@ -15,6 +15,7 @@
 #include "memory.hpp"
 #ifdef VEGA_DIAGNOSTIC
 #include "diagnostic.hpp"
+#include "vnc_lab.hpp"
 #endif
 #include "nvs_flash.h"
 #include "console_theme.hpp"
@@ -189,6 +190,9 @@ extern "C" void app_main() {
     vega::mouse_attach(ps2.mouse());
     display.begin();
     display.setResolution(vega::video_timing);
+#ifdef VEGA_DIAGNOSTIC
+    vega::vnc_attach(display);
+#endif
     vega::memory_log("VGA ready");
     show_splash(display,sd_ok);
     play_startup_chime();

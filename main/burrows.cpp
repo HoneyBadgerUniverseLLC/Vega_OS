@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "burrows.hpp"
 #include "console_theme.hpp"
+#include "remote.hpp"
 #include "memory.hpp"
 #include "graphics_layout.hpp"
 #include "mouse_input.hpp"
@@ -56,6 +57,7 @@ const char* run_burrows(vega::Display& display,fabgl::Terminal& term,bool sd){
     int selected=0;draw(c,layout,selected,sd);const char* result=nullptr;
     { vega::MouseSession mouse(display,c.getWidth(),c.getHeight());
     for(;;){
+        remote_poll();
         if(mouse.poll()){
             int tile=vega::tile_at(mouse.pointer.x,mouse.pointer.y,layout.tile_width,layout.tile_height);
             if(tile>=0){

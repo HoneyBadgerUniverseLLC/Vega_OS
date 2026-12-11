@@ -2,6 +2,7 @@
 #include "video_profile.hpp"
 #include "reversi.hpp"
 #include "console_theme.hpp"
+#include "remote.hpp"
 #include "graphics_layout.hpp"
 #include "mouse_input.hpp"
 #include "freertos/FreeRTOS.h"
@@ -41,6 +42,7 @@ void run_reversi(vega::Display& display,fabgl::Terminal& term){
     term.enableCursor(false);vTaskDelay(pdMS_TO_TICKS(100));vega::Reversi game;int x=3,y=2;render(c,l,game,x,y,"");
     {vega::MouseSession mouse(display,c.getWidth(),c.getHeight());
     for(;;){
+        remote_poll();
         const char* notice="";
         if(mouse.poll()&&mouse.pointer.pressed){
             int square=l.square_at(mouse.pointer.x,mouse.pointer.y);

@@ -338,6 +338,36 @@ def download(console, remote, local):
     return size
 
 
+def vnc_bridge(console, port):
+    # One local viewer only. RFB security type None is confined to this
+    # loopback stream; the actual network transport is authenticated TLS.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(("127.0.0.1", port))
+        listener.listen(1)
+        listener.settimeout(60)
+        print(f"Start TigerVNC at 127.0.0.1::{port} (view only).", flush=True)
+        viewer, _ = listener.accept()
+        with viewer:
+            viewer.settimeout(10)
+            if request(console, "VNC") != b"RFB":
+                raise ValueError("Vega does not support the VNC lab profile")
+            if console.buffer:
+                viewer.sendall(console.buffer)
+                console.buffer.clear()
+            while True:
+                ready, _, _ = select.select([viewer, console.sock], [], [], .1)
+                if viewer in ready:
+                    data = viewer.recv(4096)
+                    if not data:
+                        return
+                    console.sock.sendall(data)
+                if console.sock in ready or console.sock.pending():
+                    data = console.sock.recv(4096)
+                    if not data:
+                        return
+                    viewer.sendall(data)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", help="Vega IPv4 address")
@@ -348,7 +378,10 @@ def main():
     transfers = parser.add_mutually_exclusive_group()
     transfers.add_argument("--put", nargs=2, metavar=("LOCAL", "REMOTE"), help="upload a file to Vega DATA")
     transfers.add_argument("--get", nargs=2, metavar=("REMOTE", "LOCAL"), help="download a file from Vega DATA")
+    transfers.add_argument("--vnc", type=int, metavar="LOCAL_PORT", help="one-shot loopback RFB bridge (diagnostic only)")
     args = parser.parse_args()
+    if args.vnc is not None and (not args.tls or args.command or not 1024 <= args.vnc <= 65535):
+        parser.error("VNC requires TLS, no command and a local port 1024-65535")
     if (args.put or args.get) and (not args.tls or args.command):
         parser.error("file transfers require TLS and no shell command")
     try:
@@ -379,6 +412,9 @@ def main():
             if console.pop() != b"PONG":
                 raise ValueError("Vega authentication failed")
             print("Vega authenticated.")
+            if args.vnc is not None:
+                vnc_bridge(console, args.vnc)
+                return 0
             if args.put or args.get:
                 count = upload(console, *args.put) if args.put else download(console, *args.get)
                 print(f"Transferred {count} bytes.")
