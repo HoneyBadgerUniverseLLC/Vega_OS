@@ -12,6 +12,10 @@ test: keychain-store
 endif
 test:
 	mkdir -p .host-build
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude tests/pilot_session_test.cpp -o .host-build/pilot_session_test
+	.host-build/pilot_session_test
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude tests/pilot_conformance.cpp -o .host-build/pilot_conformance
+	python3 tests/pilot_conformance.py
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iinclude src/protocol.cpp tests/protocol_test.cpp -o .host-build/protocol_test
 	.host-build/protocol_test
 	$(CC) -std=c11 -Wall -Wextra -Werror apps/tesseragrid/engine_test.c -o .host-build/tessera_engine_test

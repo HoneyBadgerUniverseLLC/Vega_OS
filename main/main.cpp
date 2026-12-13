@@ -10,6 +10,7 @@
 #include "remote.hpp"
 #include "psram_lab.hpp"
 #include "native_apps.hpp"
+#include "pilot_session.hpp"
 #include "unix_shell.hpp"
 #include "esp_log.h"
 #include "memory.hpp"
@@ -32,6 +33,7 @@ static vega::Display display;
 static fabgl::Terminal term;
 static fabgl::PS2Controller ps2;
 static bool sd_ok=false;
+static hb_pilot::Session pilot;
 // Give the VGA monitor time to synchronize and the user time to see the logo.
 static constexpr unsigned splash_hold_ms=5000;
 static vega::UnixShell unix_shell("/sd/VEGA");
@@ -103,6 +105,8 @@ static void connect_prompt(bool legacy) {
 }
 
 static void execute(char* line,bool remote=false) {
+    // PILOT belongs only to the local keyboard; remote shell cannot inject source or answers.
+    if(!remote && pilot.submit(line,out))return;
     if(unix_shell.run(line,sd_ok,shell_out,nullptr,shell_yield))return;
     // Local-only network probes and desktop; remote SYS/IP remain available.
     if(!remote&&network_tool(line,out))return;
@@ -135,7 +139,7 @@ static void execute(char* line,bool remote=false) {
     if(remote_command(line,out))return;
     if(run_native_app(line,sd_ok,display,term)) return;
     if(theme_command(line,term))return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\nLocal network: ifconfig, netstat, nslookup HOST, tcpcheck IPv4 PORT, uptime\r\nDesktop: BURROWS or STARTX | MOUSE | BT HELP\r\nHBLIFE HEX: fixed-edge Life stripe\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  PILOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\nLocal network: ifconfig, netstat, nslookup HOST, tcpcheck IPv4 PORT, uptime\r\nDesktop: BURROWS or STARTX | MOUSE | BT HELP\r\nHBLIFE HEX: fixed-edge Life stripe\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | ON | OFF | FORGET\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) {remote_command("REMOTE OFF",out);connect_prompt(false);}
@@ -218,16 +222,18 @@ extern "C" void app_main() {
     vega::memory_log("shell ready");
     char line[192]{};
     unsigned n=0;
-    bool overflow=false;
+    bool overflow=false,last_cr=false;
     while(true) {
         wifi_poll();
         remote_poll();
         char remote_line[192];
-        if(n==0&&!overflow&&remote_take_command(remote_line,sizeof remote_line)){
+        if(!pilot.active()&&n==0&&!overflow&&remote_take_command(remote_line,sizeof remote_line)){
             remote_begin();execute(remote_line,true);remote_finish();prompt();
         }
         if(term.available()) {
             int c=term.read();
+            if(c==10&&last_cr){last_cr=false;continue;}
+            last_cr=c==13;
             if(c==13||c==10) {
                 out("\r\n");
                 if(overflow) out("Command too long.\r\n");
@@ -237,7 +243,9 @@ extern "C" void app_main() {
                     else {remote_begin(false);execute(line);remote_finish();}
                 }
                 n=0; overflow=false;
-                prompt();
+                if(!pilot.active())prompt();
+            } else if(c==27 && pilot.active()) {
+                pilot.cancel();n=0;overflow=false;out("\r\nPILOT cancelled.\r\n");prompt();
             } else if(c==8||c==127) {
                 if(n&&!overflow) { --n; out("\b\x1b[K"); }
             } else if(c>=32&&c<=126) {

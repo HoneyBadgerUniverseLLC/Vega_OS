@@ -47,3 +47,5 @@ Honey Badger Universe LLC. [GPL-3.0-only](LICENSE).
 The native [Unix-like shell](docs/shell.md) and planned Burrows desktop provide two complementary ways to use Vega.
 
 [Memory architecture and hardware qualification plan](docs/memory.md).
+
+[Universal applications: HB PILOT and TesseraGrid](docs/UNIVERSAL_APPS.md)

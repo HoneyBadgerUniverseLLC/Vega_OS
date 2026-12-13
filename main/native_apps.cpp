@@ -99,7 +99,7 @@ void calendar(fabgl::Terminal& t,const char* args){
 }
 bool run_native_app(const char* line,bool sd,vega::Display& display,fabgl::Terminal& t){
     if(!strcmp(line,"APPS")){
-        out(t,"VEGA APPLICATIONS\r\nTESSERA             Cellular automata\r\nCALC 12*34          Integer calculator\r\nCALENDAR 2026 12    Gregorian calendar\r\nFILES               User file list\r\nVIEW NAME.TXT       Text preview\r\nHEX NAME.BIN        Hex preview\r\nNOTES NAME.TXT      Create new text file\r\nREVERSI             Two-player board game\r\nPAINT               Pixel sketchpad\r\nSYS / PSRAM         System information\r\n");return true;
+        out(t,"VEGA APPLICATIONS\r\nPILOT               Interactive programming\r\nTESSERA             Cellular automata\r\nCALC 12*34          Integer calculator\r\nCALENDAR 2026 12    Gregorian calendar\r\nFILES               User file list\r\nVIEW NAME.TXT       Text preview\r\nHEX NAME.BIN        Hex preview\r\nNOTES NAME.TXT      Create new text file\r\nREVERSI             Two-player board game\r\nPAINT               Pixel sketchpad\r\nSYS / PSRAM         System information\r\n");return true;
     }
     if(command(line,"CALC")){
         int64_t result=0;char b[48];if(vega::calculate(arg(line,"CALC"),result)){snprintf(b,sizeof b,"%lld\r\n",(long long)result);out(t,b);}else out(t,"CALC A +|-|*|/|% B (integer operands up to 1 billion; nonzero divisor)\r\n");return true;
