@@ -2,11 +2,13 @@
 import hashlib
 import hmac
 import importlib.util
+import io
 import pathlib
 import socket
 import ssl
 import threading
 import unittest
+from unittest.mock import Mock, patch
 
 spec = importlib.util.spec_from_file_location("vega_remote", pathlib.Path(__file__).resolve().parents[1] / "tools/vega_remote.py")
 remote = importlib.util.module_from_spec(spec)
@@ -14,6 +16,20 @@ spec.loader.exec_module(remote)
 
 
 class RemoteClientTests(unittest.TestCase):
+    def test_paint_frame_all_sixteen_inks(self):
+        pixels = bytes(range(16)) * 48
+        stream = io.StringIO()
+        with patch.object(remote.sys, "stdout", stream), patch.object(stream, "isatty", return_value=True):
+            remote.Console.frame(b"FRAME PAINT 0 0 0 0 " + pixels.hex().encode())
+            display = stream.getvalue()
+            self.assertIn("Vega Paint", display)
+            self.assertIn("\x1b[106m", display)
+            self.assertIn("\x1b[100m", display)
+            stream.seek(0)
+            stream.truncate(0)
+            remote.Console.frame(b"FRAME PAINT 0 0 0 0 " + (bytes([16]) * 768).hex().encode())
+            self.assertEqual(stream.getvalue(), "")
+
     def test_packet_and_sequence(self):
         key = bytes(range(32))
         nonce = "0123456789abcdef0123456789abcdef"
@@ -38,6 +54,27 @@ class RemoteClientTests(unittest.TestCase):
             self.assertEqual(c.pop(), b"O 68656c6c6f")
             self.assertEqual(c.pop(), b"DONE")
             self.assertIsNone(c.pop())
+
+    def test_finish_session_sends_quit_and_waits(self):
+        console = Mock()
+        remote.finish_session(console)
+        console.send.assert_called_once_with("QUIT")
+        console.sock.wait_closed.assert_called_once_with()
+
+    def test_finish_session_ignores_disconnect(self):
+        console = Mock()
+        console.send.side_effect = BrokenPipeError()
+        remote.finish_session(console)
+        console.sock.wait_closed.assert_not_called()
+
+    def test_wait_closed_is_bounded(self):
+        a, b = socket.socketpair()
+        with a, b:
+            transport = object.__new__(remote.TLSTransport)
+            transport.raw = a
+            self.assertFalse(transport.wait_closed(timeout=0.01))
+            b.close()
+            self.assertTrue(transport.wait_closed(timeout=0.1))
 
     @unittest.skipUnless(getattr(ssl, "HAS_PSK", False), "PSK unavailable")
     def test_tls_transport(self):

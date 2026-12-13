@@ -4,6 +4,7 @@
 #include "mbedtls/version.h"
 #include "psa/crypto.h"
 #include "esp_random.h"
+#include "esp_log.h"
 #include "lwip/sockets.h"
 #include <cerrno>
 namespace {
@@ -63,12 +64,16 @@ bool tls_accept(int fd){
 }
 int tls_handshake(){
     int rc=mbedtls_ssl_handshake(&session);
+    if(rc&&!retry(rc))ESP_LOGW("vega-tls","handshake failed: %d",rc);
     return rc==0?1:retry(rc)?0:-1;
 }
 int tls_read(unsigned char* dst,size_t len){
     int rc=mbedtls_ssl_read(&session,dst,len);
+    if(rc<0&&!retry(rc)&&rc!=MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY)ESP_LOGW("vega-tls","read failed: %d",rc);
     return rc>0?rc:retry(rc)?0:-1;
 }
-bool tls_write(const char* data,size_t len){
-    return mbedtls_ssl_write(&session,reinterpret_cast<const unsigned char*>(data),len)==int(len);
+int tls_write(const char* data,size_t len){
+    int rc=mbedtls_ssl_write(&session,reinterpret_cast<const unsigned char*>(data),len);
+    if(rc<0&&!retry(rc))ESP_LOGW("vega-tls","write failed: %d",rc);
+    return retry(rc)?0:rc;
 }

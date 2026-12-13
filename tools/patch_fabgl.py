@@ -15,3 +15,20 @@ for old,new in pairs:
     if old in s: s=s.replace(old,new)
     elif new not in s: raise SystemExit("Unexpected FabGL source: "+old)
 p.write_text(s)
+
+# FabGL2 shares paint state across all canvases on one display controller.
+# Direct graphics can change it without updating Terminal's emulation state.
+p=Path("managed_components/fdivitto__fabgl/src/terminal.cpp")
+s=p.read_text()
+terminal_pairs=[
+("    case FABGLEXTX_CLEAR:\n      extGetByteParam(); // FABGLEXT_ENDCODE\n      syncDisplayController();\n      erase(1, 1, m_columns, m_rows, ASCII_SPC, false, false);", "    case FABGLEXTX_CLEAR:\n      extGetByteParam(); // FABGLEXT_ENDCODE\n      syncDisplayController();\n      int_clear();"),
+("    if (c == ASCII_SPC && !selective) {\n      int charWidth", "    if (c == ASCII_SPC && !selective) {\n      m_canvas->setBrushColor(m_emuState.backgroundColor);\n      int charWidth"),
+("  if (m_bitmappedDisplayController && isActive())\n    m_canvas->clear();\n  clearMap(m_glyphsBuffer.map);", "  if (m_bitmappedDisplayController && isActive()) {\n    m_canvas->setBrushColor(m_emuState.backgroundColor);\n    m_canvas->clear();\n  }\n  clearMap(m_glyphsBuffer.map);"),
+("    if (newForegroundColor != m_emuState.foregroundColor)\n      m_canvas->setPenColor(newForegroundColor);\n\n    int x =", "    m_canvas->setPenColor(newForegroundColor);\n    m_canvas->setBrushColor(m_emuState.backgroundColor);\n\n    int x ="),
+("    // scroll down using canvas\n    if", "    // scroll down using canvas\n    m_canvas->setBrushColor(m_emuState.backgroundColor);\n    if"),
+("    // scroll up using canvas\n    if", "    // scroll up using canvas\n    m_canvas->setBrushColor(m_emuState.backgroundColor);\n    if"),
+]
+for old,new in terminal_pairs:
+    if s.count(old)==1: s=s.replace(old,new)
+    elif s.count(new)!=1: raise SystemExit("Unexpected FabGL terminal source: "+old)
+p.write_text(s)
