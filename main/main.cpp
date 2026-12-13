@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "fabgl.h"
+#include "video_profile.hpp"
+#include "mouse_input.hpp"
+#include "bluetooth.hpp"
 #include "storage.hpp"
 #include "network.hpp"
 #include "net_tools.hpp"
+#include "life_stripe.hpp"
 #include "burrows.hpp"
 #include "remote.hpp"
 #include "psram_lab.hpp"
 #include "native_apps.hpp"
 #include "unix_shell.hpp"
-#include "life_stripe.hpp"
 #include "esp_log.h"
 #include "memory.hpp"
 #ifdef VEGA_DIAGNOSTIC
 #include "diagnostic.hpp"
+#include "vnc_lab.hpp"
 #endif
 #include "nvs_flash.h"
 #include "console_theme.hpp"
@@ -25,17 +28,17 @@
 #include <strings.h>
 #include <dirent.h>
 
-static fabgl::VGA16Controller display;
+static vega::Display display;
 static fabgl::Terminal term;
 static fabgl::PS2Controller ps2;
 static bool sd_ok=false;
 // Give the VGA monitor time to synchronize and the user time to see the logo.
 static constexpr unsigned splash_hold_ms=5000;
 static vega::UnixShell unix_shell("/sd/VEGA");
-void show_splash(fabgl::VGA16Controller&, bool);
-void show_boot_header(fabgl::VGA16Controller&, fabgl::Terminal&);
+void show_splash(vega::Display&, bool);
+void show_boot_header(vega::Display&, fabgl::Terminal&);
 void play_startup_chime();
-void run_tesseragrid(fabgl::VGA16Controller&,fabgl::Terminal&);
+void run_tesseragrid(vega::Display&,fabgl::Terminal&);
 static void out(const char* s) { term.write(s); remote_emit(s); }
 static void shell_out(void*,const char* s){out(s);}
 static void shell_yield(void*){remote_poll();vTaskDelay(1);}
@@ -48,6 +51,10 @@ static void prompt(){
     out(unix_shell.cwd());out("$ ");}
 static void print_info() {
     vega::memory_report(out);
+    fabgl::Canvas canvas(&display);
+    char video[128];
+    snprintf(video,sizeof video,"%s (%d colors): %dx%d | drawable: %dx%d\r\n",vega::video_name,vega::video_colors,display.getScreenWidth(),display.getScreenHeight(),canvas.getWidth(),canvas.getHeight());
+    out(video);
     himem_report(out);
     out(sd_ok?"SD: mounted\r\n":"SD: unavailable\r\n");
 }
@@ -99,6 +106,7 @@ static void execute(char* line,bool remote=false) {
     if(unix_shell.run(line,sd_ok,shell_out,nullptr,shell_yield))return;
     // Local-only network probes and desktop; remote SYS/IP remain available.
     if(!remote&&network_tool(line,out))return;
+    if(!remote&&bluetooth_command(line,out))return;
     if(!remote&&(!strcasecmp(line,"BURROWS")||!strcasecmp(line,"STARTX"))){
         if(const char* app=run_burrows(display,term,sd_ok)){
             char command[32];snprintf(command,sizeof command,"%s",app);execute(command,false);
@@ -127,7 +135,7 @@ static void execute(char* line,bool remote=false) {
     if(remote_command(line,out))return;
     if(run_native_app(line,sd_ok,display,term)) return;
     if(theme_command(line,term))return;
-    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\nLocal network: ifconfig, netstat, nslookup HOST, tcpcheck IPv4 PORT, uptime\r\nDesktop: BURROWS or STARTX\r\nHBLIFE HEX: fixed-edge Life stripe\r\n");
+    if(!strcmp(line,"HELP")) out("HELP  VER  MEM  DIR  BOOT  HELLO  CLS  REBOOT  TESSERA  SYS  WIFI  IP\r\nPSRAM  PSRAM TEST  HIMEM  HIMEM TEST  APPS  SPLASH  HEADER  CHIME  THEME  REMOTE\r\nUnix-style commands: man, ls, cd, pwd, cat, cp, grep...\r\nLocal network: ifconfig, netstat, nslookup HOST, tcpcheck IPv4 PORT, uptime\r\nDesktop: BURROWS or STARTX | MOUSE | BT HELP\r\nHBLIFE HEX: fixed-edge Life stripe\r\n");
     else if(!strcmp(line,"WIFI")) out("WIFI SCAN | CONNECT | LEGACY | STATUS | ON | OFF | FORGET\r\n");
     else if(!strcmp(line,"WIFI SCAN")) wifi_scan(out);
     else if(!strcmp(line,"WIFI CONNECT")) {remote_command("REMOTE OFF",out);connect_prompt(false);}
@@ -136,8 +144,9 @@ static void execute(char* line,bool remote=false) {
     else if(!strcmp(line,"WIFI FORGET")) {remote_command("REMOTE OFF",out);wifi_forget(out);}
     else if(!strcmp(line,"WIFI OFF")) {remote_command("REMOTE OFF",out);wifi_off(out);}
     else if(!strcmp(line,"WIFI STATUS")||!strcmp(line,"IP")) wifi_status(out);
-    else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio: startup chime (experimental). Mouse and Bluetooth: not enabled.\r\n");}
+    else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio: startup chime (experimental).\r\n");out(vega::mouse_ready()?"PS/2 mouse: detected\r\n":"PS/2 mouse: not detected\r\n");bluetooth_status(out);}
     else if(!strcmp(line,"VER")) out("Vega/OS 0.1.0-next | ESP32 | Honey Badger Universe LLC\r\n");
+    else if(!strcmp(line,"MOUSE")) out(vega::mouse_ready()?"PS/2 mouse detected; try BURROWS or PAINT.\r\n":"PS/2 mouse not detected; connect while powered off and reboot.\r\n");
     else if(!strcmp(line,"CHIME")) play_startup_chime();
     else if(!strcmp(line,"HEADER")) show_boot_header(display,term);
     else if(!strcmp(line,"SPLASH")) {
@@ -157,7 +166,7 @@ static void execute(char* line,bool remote=false) {
     else if(!strcmp(line,"BOOT")) show_file("/sd/VEGA/SYSTEM/BOOT.TXT");
     else if(!strcmp(line,"HELLO")) show_file("/sd/VEGA/BASIC/HELLO.BAS");
     else if(!strcmp(line,"TESSERA")||!strcmp(line,"TESSERAGRID")) run_tesseragrid(display,term);
-    else if(!strcmp(line,"CLS")) out("\x1b[2J\x1b[H");
+    else if(!strcmp(line,"CLS")) theme_clear(term);
     else if(!strcmp(line,"REBOOT")) esp_restart();
     else if(*line) out("Unknown command. Type HELP.\r\n");
 }
@@ -177,9 +186,13 @@ extern "C" void app_main() {
     remote_storage_ready(sd_ok);
     vega::memory_log("SD mount");
     bool banner_ok=sd_ok&&read_boot_banner(banner,sizeof(banner));
-    ps2.begin(fabgl::PS2Preset::KeyboardPort0);
+    ps2.begin(fabgl::PS2Preset::KeyboardPort0_MousePort1);
+    vega::mouse_attach(ps2.mouse());
     display.begin();
-    display.setResolution(VGA_640x480_60Hz);
+    display.setResolution(vega::video_timing);
+#ifdef VEGA_DIAGNOSTIC
+    vega::vnc_attach(display);
+#endif
     vega::memory_log("VGA ready");
     show_splash(display,sd_ok);
     play_startup_chime();

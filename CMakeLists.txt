@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
 option(VEGA_DIAGNOSTIC "Vega II diagnostic firmware profile" OFF)
+set(VEGA_VIDEO_PROFILE "classic" CACHE STRING "classic, productivity, professional, monochrome")
+set_property(CACHE VEGA_VIDEO_PROFILE PROPERTY STRINGS classic productivity professional monochrome)
+if(NOT VEGA_VIDEO_PROFILE MATCHES "^(classic|productivity|professional|monochrome)$")
+    message(FATAL_ERROR "Unknown VEGA_VIDEO_PROFILE: ${VEGA_VIDEO_PROFILE}")
+endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(vega_os)
 

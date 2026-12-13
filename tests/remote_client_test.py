@@ -2,12 +2,13 @@
 import hashlib
 import hmac
 import importlib.util
+import io
 import pathlib
 import socket
 import ssl
 import threading
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 spec = importlib.util.spec_from_file_location("vega_remote", pathlib.Path(__file__).resolve().parents[1] / "tools/vega_remote.py")
 remote = importlib.util.module_from_spec(spec)
@@ -15,6 +16,20 @@ spec.loader.exec_module(remote)
 
 
 class RemoteClientTests(unittest.TestCase):
+    def test_paint_frame_all_sixteen_inks(self):
+        pixels = bytes(range(16)) * 48
+        stream = io.StringIO()
+        with patch.object(remote.sys, "stdout", stream), patch.object(stream, "isatty", return_value=True):
+            remote.Console.frame(b"FRAME PAINT 0 0 0 0 " + pixels.hex().encode())
+            display = stream.getvalue()
+            self.assertIn("Vega Paint", display)
+            self.assertIn("\x1b[106m", display)
+            self.assertIn("\x1b[100m", display)
+            stream.seek(0)
+            stream.truncate(0)
+            remote.Console.frame(b"FRAME PAINT 0 0 0 0 " + (bytes([16]) * 768).hex().encode())
+            self.assertEqual(stream.getvalue(), "")
+
     def test_packet_and_sequence(self):
         key = bytes(range(32))
         nonce = "0123456789abcdef0123456789abcdef"

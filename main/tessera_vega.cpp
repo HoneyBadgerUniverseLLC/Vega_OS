@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "fabgl.h"
+#include "video_profile.hpp"
 #include "remote.hpp"
 #include "console_theme.hpp"
 #include "tessera_app.hpp"
@@ -26,7 +26,7 @@ class VegaPlatform final : public tessera::Platform {
         cv.fillRectangle(xx,yy,xx+scale-1,yy+scale-1);
     }
 public:
-    VegaPlatform(fabgl::VGA16Controller& d,fabgl::Terminal& t):cv(&d),term(t){}
+    VegaPlatform(vega::Display& d,fabgl::Terminal& t):cv(&d),term(t){}
     void begin() override {
         term.enableCursor(false);
         vTaskDelay(pdMS_TO_TICKS(100));
@@ -78,6 +78,6 @@ public:
     }
 };
 }
-void run_tesseragrid(fabgl::VGA16Controller& display,fabgl::Terminal& term) {
+void run_tesseragrid(vega::Display& display,fabgl::Terminal& term) {
     VegaPlatform p(display,term); tessera::run(p);
 }

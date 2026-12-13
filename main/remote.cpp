@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "remote.hpp"
 #include "remote_tls.hpp"
+#ifdef VEGA_DIAGNOSTIC
+#include "vnc_lab.hpp"
+#endif
 #include "nvs.h"
 #include "driver/uart.h"
 #include "freertos/FreeRTOS.h"
@@ -35,6 +38,9 @@ int64_t last_input=0,last_address_check=0,last_frame=0,last_retry=0;
 struct Pairing { uint8_t version,enabled,ssid[32],credential[32]; };
 Pairing pairing{};
 bool tls_ready=false;
+#ifdef VEGA_DIAGNOSTIC
+bool vnc_active=false;
+#endif
 void quiet(const char*) {}
 bool save_pairing(const Pairing& value){
     nvs_handle_t h;if(nvs_open("vega_remote",NVS_READWRITE,&h)!=ESP_OK)return false;
@@ -73,6 +79,9 @@ bool unhex(unsigned char* out,const char* in,size_t n){
     for(size_t i=0;i<n;++i){int a=nibble(in[2*i]),b=nibble(in[2*i+1]);if(a<0||b<0)return false;out[i]=static_cast<unsigned char>(a*16+b);}return true;
 }
 void disconnect(){
+#ifdef VEGA_DIAGNOSTIC
+    vega::vnc_stop();vnc_active=false;
+#endif
     transfer_close();
     reply_size=reply_offset=0;reply_started=0;
     tls_disconnect();tls_ready=false;
@@ -204,6 +213,13 @@ void receive_line(){
     if(!strcmp(payload,"PING")){send_text("PONG\n");return;}
     if(!strcmp(payload,"STATE")){send_text(active||file_fd>=0?"BUSY\n":"IDLE\n");return;}
     if(!strcmp(payload,"QUIT")){disconnect();return;}
+#ifdef VEGA_DIAGNOSTIC
+    if(!strcmp(payload,"VNC")){
+        if(remote_job||pending[0]||file_fd>=0||reply_size||!vega::vnc_start()){send_text("ERR VNC unavailable\n");return;}
+        if(send_text("RFB\n"))vnc_active=true;
+        return;
+    }
+#endif
     if(transfer_request(payload))return;
     if(!strncmp(payload,"RUN ",4)){
         size_t len=strlen(payload+4);
@@ -381,6 +397,9 @@ void remote_poll(){
         char greeting[48];snprintf(greeting,sizeof greeting,"VEGA1 %s\n",nonce);
         if(!send_text(greeting))return;
     }
+#ifdef VEGA_DIAGNOSTIC
+    if(vnc_active){last_input=now;if(!vega::vnc_poll())disconnect();return;}
+#endif
     if(!drain_transfer_reply())return;
     flush();
     // Limit work per tick, including an attacker sending a continuous stream.
@@ -388,7 +407,11 @@ void remote_poll(){
         unsigned char c=0;int n=tls_read(&c,1);
         if(n==0)break;
         if(n<0){disconnect();break;}
-        if(c=='\n'){receive_line();used=0;if(reply_size)break;}
+        if(c=='\n'){receive_line();used=0;if(reply_size)break;
+#ifdef VEGA_DIAGNOSTIC
+            if(vnc_active)break;
+#endif
+        }
         else if(c<32||c>126||used+1>=sizeof input){disconnect();break;}
         else input[used++]=char(c);
     }

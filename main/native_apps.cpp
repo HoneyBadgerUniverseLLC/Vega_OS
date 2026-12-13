@@ -13,8 +13,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
-void run_reversi(fabgl::VGA16Controller&,fabgl::Terminal&);
-void run_paint(fabgl::VGA16Controller&,fabgl::Terminal&);
+void run_reversi(vega::Display&,fabgl::Terminal&);
+void run_paint(vega::Display&,fabgl::Terminal&);
 namespace {
 void out(fabgl::Terminal& t,const char* s){t.write(s);remote_emit(s);}
 void safe_text(fabgl::Terminal& t,const char* s){
@@ -97,7 +97,7 @@ void calendar(fabgl::Terminal& t,const char* args){
     if(wd)out(t,"\r\n");
 }
 }
-bool run_native_app(const char* line,bool sd,fabgl::VGA16Controller& display,fabgl::Terminal& t){
+bool run_native_app(const char* line,bool sd,vega::Display& display,fabgl::Terminal& t){
     if(!strcmp(line,"APPS")){
         out(t,"VEGA APPLICATIONS\r\nTESSERA             Cellular automata\r\nCALC 12*34          Integer calculator\r\nCALENDAR 2026 12    Gregorian calendar\r\nFILES               User file list\r\nVIEW NAME.TXT       Text preview\r\nHEX NAME.BIN        Hex preview\r\nNOTES NAME.TXT      Create new text file\r\nREVERSI             Two-player board game\r\nPAINT               Pixel sketchpad\r\nSYS / PSRAM         System information\r\n");return true;
     }
