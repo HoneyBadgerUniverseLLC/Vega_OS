@@ -44,7 +44,7 @@ Run `make test` for host tests. See the [hardware notes](docs/hardware.md) befor
 
 [Builds](https://github.com/HoneyBadgerUniverseLLC/Vega_OS/actions/workflows/firmware.yml) | [Applications](docs/applications.md) | [Memory tests](docs/psram.md) | [Networking](docs/network.md) | [Roadmap](docs/roadmap.md) | [Lab notes](docs/lab-notes.md) | [Protocol](docs/protocol.md) | [Development](AGENTS.md)
 
-Honey Badger Universe LLC. [GPL-3.0-only](LICENSE).
+Honey Badger Universe LLC. Original Vega/OS code is [GPL-3.0-only](LICENSE). Independently authored [TesseraGrid code](apps/tesseragrid/LICENSE) is MIT; [HB PILOT notices](apps/pilot/NOTICE.md) preserve its GPLv3 and historical MIT terms. Third-party dependencies and combined firmware retain their applicable terms.
 
 The native [Unix-like shell](docs/shell.md) and planned Burrows desktop provide two complementary ways to use Vega.
 
