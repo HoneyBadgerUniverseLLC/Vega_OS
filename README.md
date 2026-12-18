@@ -1,5 +1,7 @@
 # Vega/OS
 
+[Start here: User guide](docs/USER_GUIDE.md) | [Technical guide](docs/TECHNICAL_GUIDE.md)
+
 A small native OS for the LILYGO TTGO VGA32 V1.4 (ESP32). I bought the board for about $15, forgot about it, and decided to see what it could do. The aim is a standalone computer with the sort of functionality we had in the late 1990s.
 
 Alpha candidate 0.1.0. Earlier firmware runs on the real board; this exact candidate still requires hardware qualification. VGA, PS/2 keyboard, FAT32 SD access, Wi-Fi, startup audio, native shell utilities and TesseraGrid are working. The board has 8 MiB PSRAM (4 MiB mapped, the remainder accessible through a banked window).
