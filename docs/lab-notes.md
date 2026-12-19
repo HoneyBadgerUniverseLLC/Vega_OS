@@ -280,3 +280,13 @@ is ready for a hobby release on Vega; VNC/alternate video remain
 experimental, no-SD and combined RAM stress are not claimed passed.
 No tag or public release created. Exact artifacts and logs retained
 privately on Mac Studio.
+
+### 2026-12-19: 1.1 development start
+
+Isolated development/1.1 worktree from v1.0.0. First increment adds local
+PILOT .PIL save/load: 8.3 names, exclusive create, staged bounded source
+validation, LF/CRLF support, input-wait exclusion and no remote entry.
+Host full regression suite passed including round-trip execution, refusal
+to overwrite, malformed/oversize input preserving the current program,
+full 24 × 63-character source, empty files and waiting-session refusal.
+No hardware flashed; standard and diagnostic target CI still pending.

@@ -63,3 +63,21 @@ release gates. HB BASIC, expanded application suites, Bluetooth and SDK work
 are optional future enhancements, not prerequisites for 1.0.
 
 [Diagnostic profile](diagnostics.md).
+
+## 1.1 — usable standalone desktop
+
+Develop on development/1.1; keep 1.0.0 and the physical Vega stable until
+an independently built candidate is approved for flashing. No new board.
+
+| Increment | Target | Acceptance |
+|---|---|---|
+| 1 | PILOT source persistence | Save new .PIL, load valid source without truncating existing program on failure, verify old session conformance |
+| 2 | Shared bounded file storage and editor | Safe open, edit, save-as, explicit replacement design and failure recovery; no silent overwrites |
+| 3 | Paint and TesseraGrid persistence | Versioned bounded formats; exact model round-trip; reject corrupt data before changing active model |
+| 4 | Burrows file manager and settings | Keyboard and mouse navigation, preview, copy/rename, explicit delete; local foreground lifecycle intact |
+| 5 | Banked RAM service | Preserved data across bank switching, measured internal heap/DMA, no display corruption; RAM disk only if qualified |
+| 6 | Release testing | Host and standard/diagnostic firmware CI, physically exercise affected features on Vega, preserve backup and TLS regression |
+
+VNC remains optional diagnostic work. Full multitasking, new platforms,
+Bluetooth and web browsing are outside the 1.1 target. The first feature
+is development only until actual target CI and physical tests pass.

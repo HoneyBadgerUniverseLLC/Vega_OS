@@ -152,6 +152,21 @@ public:
     using Output=void(*)(const char*);
     bool active() const {return active_;}
     bool waiting() const {return waiting_;}
+    static constexpr unsigned max_lines=LINES, line_width=WIDTH;
+    unsigned source_count() const {return count;}
+    const char* source_line(unsigned n) const {return n<count?program[n]:nullptr;}
+    // Validate every line before touching the current program.
+    bool replace_source(const char (&lines)[LINES][WIDTH],unsigned n){
+        if(!active_||waiting_||n>LINES)return false;
+        for(unsigned i=0;i<n;++i){
+            unsigned j=0;
+            for(;j<WIDTH&&lines[i][j];++j)
+                if((unsigned char)lines[i][j]<32||(unsigned char)lines[i][j]>126)return false;
+            if(j==0||j==WIDTH)return false;
+        }
+        for(unsigned i=0;i<n;++i)copy(program[i],lines[i]);
+        count=n;return true;
+    }
     void cancel(){active_=waiting_=false;reply=nullptr;count=0;}
     // Input is supplied by the owning console, not by a blocking device read.
     bool submit(const char* line,Output out) {

@@ -11,6 +11,7 @@
 #include "psram_lab.hpp"
 #include "native_apps.hpp"
 #include "pilot_session.hpp"
+#include "pilot_files.hpp"
 #include "unix_shell.hpp"
 #include "esp_log.h"
 #include "memory.hpp"
@@ -102,6 +103,27 @@ static void connect_prompt(bool legacy) {
 
 static void execute(char* line,bool remote=false) {
     // PILOT belongs only to the local keyboard; remote shell cannot inject source or answers.
+    if(!remote && pilot.active()&&!pilot.waiting()){
+        if(!strcmp(line,"/SAVE")||!strcmp(line,"/LOAD")||
+           !strncmp(line,"/SAVE ",6)||!strncmp(line,"/LOAD ",6)){
+            if(!sd_ok)out("SD unavailable.\r\n");
+            else {
+                bool save=line[1]=='S';
+                const char* name=line+5;while(*name==' ')++name;
+                out(vega::pilot_file_message(save?
+                    vega::pilot_save(pilot,"/sd/VEGA/DATA",name):
+                    vega::pilot_load(pilot,"/sd/VEGA/DATA",name)));
+            }
+            out("PILOT> ");return;
+        }
+        if(!strcmp(line,"/HELP")){
+            out("/RUN /LIST /NEW /DROP /ABORT /QUIT\r\n/SAVE NAME.PIL (new only)  /LOAD NAME.PIL\r\nPILOT> ");return;
+        }
+    }
+    if(!remote && !pilot.active() && !strcasecmp(line,"PILOT")){
+        out("SD source: /SAVE NAME.PIL  /LOAD NAME.PIL  /HELP\r\n");
+        pilot.submit("PILOT",out);return;
+    }
     if(!remote && pilot.submit(line,out))return;
     if(unix_shell.run(line,sd_ok,shell_out,nullptr,shell_yield))return;
     // Local-only network probes and desktop; remote SYS/IP remain available.
@@ -156,7 +178,7 @@ static void execute(char* line,bool remote=false) {
     else if(!strcmp(line,"WIFI OFF")) {remote_command("REMOTE OFF",out);wifi_off(out);}
     else if(!strcmp(line,"WIFI STATUS")||!strcmp(line,"IP")) wifi_status(out);
     else if(!strcmp(line,"SYS")) {out("Vega/OS: VGA, PS/2 keyboard, SD, TesseraGrid, Wi-Fi lab\r\n");print_info();wifi_status(out);out("Audio: startup chime (experimental).\r\n");out(vega::mouse_ready()?"PS/2 mouse: detected\r\n":"PS/2 mouse: not detected\r\n");bluetooth_status(out);}
-    else if(!strcmp(line,"VER")) out("Vega/OS 1.0.0 | ESP32 | Honey Badger Universe LLC\r\n");
+    else if(!strcmp(line,"VER")) out("Vega/OS 1.1.0-dev | ESP32 | Honey Badger Universe LLC\r\n");
     else if(!strcmp(line,"MOUSE")) out(vega::mouse_ready()?"PS/2 mouse detected; try BURROWS or PAINT.\r\n":"PS/2 mouse not detected; connect while powered off and reboot.\r\n");
     else if(!strcmp(line,"CHIME")) play_startup_chime();
     else if(!strcmp(line,"HEADER")) show_boot_header(display,term);
