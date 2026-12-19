@@ -242,7 +242,12 @@ bool start_listener(VegaOutput out){
     if(pairing.version!=1||!pairing.enabled||!wifi_remote_address(ip,netmask,ssid)||memcmp(ssid,pairing.ssid,32)){
         out("Remote: connect to paired WPA2/WPA3 network.\r\n");return false;
     }
-    if(vega::memory_stats().internal_free<12288){out("Remote: insufficient internal heap.\r\n");return false;}
+    const auto heap=vega::memory_stats();
+    if(!vega::remote_budget_ok(heap)){
+        char message[96];
+        snprintf(message,sizeof message,"Remote: insufficient internal heap (%zu free, 12288 required).\r\n",heap.internal_free);
+        out(message);return false;
+    }
     if(psa_crypto_init()!=PSA_SUCCESS){out("Remote: crypto setup failed.\r\n");return false;}
     auto attributes=psa_key_attributes_init();
     psa_set_key_type(&attributes,PSA_KEY_TYPE_HMAC);
@@ -326,6 +331,10 @@ bool remote_command(const char* line,VegaOutput out){
     if(strcmp(line,"REMOTE")&&strncmp(line,"REMOTE ",7))return false;
     if(!strcmp(line,"REMOTE")){
         out(listener>=0?"Remote TLS on.\r\n":pairing.version==1?"Remote paired, listener off.\r\n":"Remote unpaired.\r\n");
+        const auto heap=vega::memory_stats();
+        char message[96];
+        snprintf(message,sizeof message,"Internal heap: %zu bytes free; TLS startup requires 12288.\r\n",heap.internal_free);
+        out(message);
         out("REMOTE USB | PAIR | ON | OFF | KEY | FORGET\r\n");return true;
     }
     if(!strcmp(line,"REMOTE OFF")){

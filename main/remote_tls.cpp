@@ -52,13 +52,14 @@ bool tls_configure(const uint8_t* key,size_t len){
 #endif
         rc=mbedtls_ssl_conf_psk(&config,key,len,identity,sizeof identity-1);
     }
-    if(rc){tls_shutdown();return false;}return true;
+    if(rc){ESP_LOGW("vega-tls","configuration failed: %d",rc);tls_shutdown();return false;}return true;
 }
 bool tls_accept(int fd){
     tls_disconnect();
     if(!configured)return false;
     mbedtls_ssl_init(&session);connected=true;peer=fd;
-    if(mbedtls_ssl_setup(&session,&config)){tls_disconnect();return false;}
+    int rc=mbedtls_ssl_setup(&session,&config);
+    if(rc){ESP_LOGW("vega-tls","session setup failed: %d",rc);tls_disconnect();return false;}
     mbedtls_ssl_set_bio(&session,nullptr,transmit,receive,nullptr);
     return true;
 }

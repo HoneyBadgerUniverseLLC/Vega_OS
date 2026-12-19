@@ -204,3 +204,18 @@ TesseraGrid running (Life, generation 43). Owner reported closing an app
 launched from Burrows returned to the shell; the return path is corrected
 in the next candidate and requires physical retest. Remote SYS attempt
 after flash failed (TLS peer disconnected); not counted as a pass.
+
+### Vega physical qualification: Burrows and remote listener
+
+Standard and diagnostic CI passed da9f734. Standard application was
+flashed and independently verified; owner confirmed TesseraGrid returns
+to Burrows on Q. Reconnect to the identified Vega LAN address failed,
+including after Wi-Fi association and DHCP. UART boot capture showed
+12644 bytes internal at shell readiness, prior to association. Owner
+confirmed REMOTE reports paired but listener off, and REMOTE ON reports
+insufficient internal heap. The 12288-byte TLS admission guard is retained.
+The next candidate reduces static Wi-Fi TX buffers from eight to four
+(approximately 6 KiB potential recovery), retaining six RX buffers
+and the RX window. Status now reports the free internal heap and TLS
+startup threshold. Actual memory recovery and TLS reconnect must be
+verified on Vega; no security fallback is introduced.

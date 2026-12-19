@@ -12,6 +12,8 @@ struct HeapStats {
 constexpr bool wifi_budget_ok(const HeapStats& m) {
     return m.internal_free>=48000 && m.dma_free>=32000 && m.dma_largest>=4096;
 }
+// Preserve the established internal-memory guard for the TLS listener.
+constexpr bool remote_budget_ok(const HeapStats& m) { return m.internal_free>=12288; }
 HeapStats memory_stats();
 void memory_log(const char* stage);
 void memory_report(void(*out)(const char*));
