@@ -4,11 +4,9 @@
 
 A small native OS for the LILYGO TTGO VGA32 V1.4 (ESP32). I bought the board for about $15, forgot about it, and decided to see what it could do. The aim is a standalone computer with the sort of functionality we had in the late 1990s.
 
-Alpha candidate 0.1.0. Earlier firmware runs on the real board; this exact candidate still requires hardware qualification. VGA, PS/2 keyboard, FAT32 SD access, Wi-Fi, startup audio, native shell utilities and TesseraGrid are working. The board has 8 MiB PSRAM (4 MiB mapped, the remainder accessible through a banked window).
+Vega/OS 1.0.0 is a release candidate for the single tested Vega board. It provides a native command shell, Burrows graphical launcher, TesseraGrid, Paint, Reversi, HB PILOT, FAT32 SD files and optional authenticated Wi-Fi remote access. The board has 8 MiB PSRAM (about 4 MiB mapped, the remainder banked).
 
-The Mac can connect over an authenticated TLS session. USB pairing stores the credential on Vega and in macOS Keychain without typing a key; reconnecting after reboot has been tested. See [remote console](docs/remote.md) for setup and limitations. Mouse support, the Burrows desktop and application-level testing are ongoing.
-
-The last hardware-tested firmware is commit `329763b`. See [lab notes](docs/lab-notes.md) for actual results. The `lab/vega-next` branch is used for development.
+On the physical qualification build at `85e73c3`, the owner confirmed keyboard/mouse, all six Burrows tiles and application return paths, local PILOT, repeated restarts and normal use. Authenticated TLS reconnect and exact small/4 KiB file transfer checks passed. The final version-numbered binary still requires exact-image verification. See [lab notes](docs/lab-notes.md) and [qualification](docs/QUALIFICATION_1_0.md). VNC and alternate video profiles remain experimental; Bluetooth is not included in the standard build.
 
 ## First light — December 8, 2026
 
@@ -46,7 +44,7 @@ Run `make test` for host tests. See the [hardware notes](docs/hardware.md) befor
 
 Honey Badger Universe LLC. Original Vega/OS code is [GPL-3.0-only](LICENSE). Independently authored [TesseraGrid code](apps/tesseragrid/LICENSE) is MIT; [HB PILOT notices](apps/pilot/NOTICE.md) preserve its GPLv3 and historical MIT terms. Third-party dependencies and combined firmware retain their applicable terms.
 
-The native [Unix-like shell](docs/shell.md) and planned Burrows desktop provide two complementary ways to use Vega.
+The native [Unix-like shell](docs/shell.md) and Burrows launcher provide two complementary ways to use Vega.
 
 [Memory architecture and hardware qualification plan](docs/memory.md).
 

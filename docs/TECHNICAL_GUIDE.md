@@ -75,8 +75,8 @@ qualification. No automatic flash/erase or board reset.
 For diagnostics capture SYS, MEM, boot-stage heap logs, PSRAM TEST and
 HIMEM TEST as appropriate. Measure internal/DMA low-water marks and
 largest blocks separately; repeat app and network launch/exit. Compare
-the same artifact and board configuration. The 0.1.0 candidate is not
-equivalent to earlier physically observed commit 329763b. See
+the same artifact and board configuration. The 1.0.0 numbered candidate must be verified independently of the
+physically tested pre-version candidate 85e73c3. See
 [lab notes](lab-notes.md) for actual evidence, [roadmap](roadmap.md) for
 future capabilities. Document physical result, build/host test and
 unverified design separately.

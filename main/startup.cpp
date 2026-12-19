@@ -75,7 +75,7 @@ void show_splash(vega::Display& display,bool sd_ok) {
 #else
     centered(cv,h/2+56,"Personal computing, rediscovered.",C::BrightWhite);
 #endif
-    centered(cv,h/2+94,"0.1.0-next   |   ESP32   |   VGA",C::Cyan);
+    centered(cv,h/2+94,"1.0.0   |   ESP32   |   VGA",C::Cyan);
     centered(cv,h/2+124,sd_ok?"SYSTEM CARD READY":"INTERNAL BOOT",C::BrightGreen);
     cv.waitCompletion(false);
 }
@@ -91,7 +91,7 @@ void show_boot_header(vega::Display& display, fabgl::Terminal& term) {
     const int rows=term.getRows();
     const int height=cv.getHeight(), width=cv.getWidth();
     if(rows<10||height<160||width<400) {
-        term.write("HONEY BADGER UNIVERSE LLC\r\nVega/OS 0.1.0-next\r\n");
+        term.write("HONEY BADGER UNIVERSE LLC\r\nVega/OS 1.0.0\r\n");
         term.enableCursor(true);
         return;
     }
@@ -121,7 +121,7 @@ void show_boot_header(vega::Display& display, fabgl::Terminal& term) {
 #ifdef VEGA_DIAGNOSTIC
         cv.drawText(width-112,12,"VEGA LAB");
 #else
-        cv.drawText(width-112,12,"0.1.0-next");
+        cv.drawText(width-112,12,"1.0.0");
 #endif
         cv.drawText(width-112,32,"ESP32 / VGA");
     }

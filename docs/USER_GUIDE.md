@@ -3,9 +3,9 @@
 Vega/OS is a small experimental standalone computer based on a LILYGO
 TTGO VGA32 V1.4. With a VGA monitor and PS/2 keyboard, it is intended
 for simple files, calculations, programming, graphics and games.
-Earlier firmware has booted and run TesseraGrid on real hardware;
-the current 0.1.0 alpha candidate has not completed exact-image hardware
-qualification. Treat new functions below as candidate features.
+The 1.0.0 release-candidate functionality was exercised on the single
+physical Vega board before version numbering. See the lab notes for exact
+firmware evidence and remaining limitations.
 
 ## Get started safely
 
@@ -79,9 +79,8 @@ See [shell reference](shell.md) for syntax and script examples.
 ## Graphics and programming
 
 TESSERA opens the simulation; observe the generation and population as
-the pattern evolves. The native graphics and running simulation were
-observed on an earlier board build; physical control/exit and sustained
-testing were still open. Follow on-screen controls and do not confuse a
+the pattern evolves. Native graphics, simulation controls, and exit were confirmed by the
+owner on the physical qualification build. Follow on-screen controls and do not confuse a
 photo of a running simulation with qualification of every input.
 
 PAINT is a keyboard-controlled sketchpad: WASD moves, Space draws,
@@ -91,7 +90,7 @@ launcher, not a complete window manager. Tab/WASD selects, Enter or
 1–6 launches, and Esc at the launcher returns to the command line. Closing
 a graphical app returns to Burrows; for Files, Resources and Calendar, press
 Esc after reading the output. Direct shell launches return to the shell.
-These return paths need candidate-specific physical retesting.
+The owner confirmed these return paths during physical qualification.
 
 PILOT provides a simple text programming environment in the latest
 development source. Try:

@@ -219,3 +219,44 @@ The next candidate reduces static Wi-Fi TX buffers from eight to four
 and the RX window. Status now reports the free internal heap and TLS
 startup threshold. Actual memory recovery and TLS reconnect must be
 verified on Vega; no security fallback is introduced.
+
+### 2026-12-19: TLS and SD acceptance on 85e73c3
+
+Standard CI 50532773613 and diagnostic CI 50532775927 passed at
+85e73c3c84e75fdb9c6c3635a9233a34bab00c36. With owner approval,
+the standard CI application (1,239,728 bytes) alone was written at
+0x10000 and independently verified; no bootloader, partition table,
+NVS or SD erase. The verified 4 MiB recovery backup is retained outside
+Git. Physical TLS PSK-AES128-GCM-SHA256 authenticated using the existing
+pairing; two initial connections and five subsequent reconnects passed.
+SYS/MEM reported 18,620 free internal bytes, 14,336 largest and 14,392
+low-water; those three numbers stayed identical across all five repeats.
+The repeated hostname, calculator, calendar, SD listing and version
+checks passed 25/25. SD mounted and Wi-Fi associated. Disposable 31-byte
+and 4,096-byte uploads/downloads matched byte-for-byte; both refused
+overwrite, verified rename, and verified deletion. No owner data was
+overwritten. Logs and image are retained in the private qualification
+directory on the Mac Studio. The physical shell reported 0.1.0-next;
+this is still a candidate, not 1.0.0.
+
+Remaining physical gates: all six Burrows tiles and return paths on this
+candidate, local PILOT, keyboard/mouse, theme and reboot/boot without SD,
+memory/display interaction, and practical sustained use. Read-only VNC
+remains diagnostic and has not been qualified on this standard image.
+
+Post-flash Mac host regression suite (`make test`) also passed, including
+Burrows lifecycle, Reversi, 512 Life stripe comparisons and VNC host stubs.
+
+### Owner physical acceptance of 85e73c3
+
+Owner reported all four requested physical checklist sections passed:
+all six Burrows tiles and return paths; Paint keyboard/mouse, Reversi,
+TesseraGrid pause/resume and direct shell exit; local HB PILOT greeting
+and exit; three restarts with display, keyboard, SD and prompt working,
+and normal-use stability. This is owner-reported evidence, not a remote
+observation of each interaction. Duration of normal-use session was not
+specified. The next candidate changes displayed version text to 1.0.0;
+exact final release image still requires CI and flash verification.
+Boot without SD, alternate theme, and combined memory stress were not
+part of that checklist and are not claimed as passes. VNC remains an
+optional diagnostic feature outside standard firmware acceptance.
