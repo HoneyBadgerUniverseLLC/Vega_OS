@@ -1,4 +1,4 @@
-# Vega II VNC lab
+# Vega VNC lab
 
 Experimental diagnostic profile only. The ESP32 implements RFB 3.8 and
 reads the real VGA viewport in bounded scanline slices. Pixel buffers and

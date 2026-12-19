@@ -71,7 +71,7 @@ void show_splash(vega::Display& display,bool sd_ok) {
         }
     centered(cv,h/2+30,"HONEY BADGER UNIVERSE LLC",C::BrightYellow);
     #ifdef VEGA_DIAGNOSTIC
-    centered(cv,h/2+56,"VEGA II - DIAGNOSTIC LAB",C::BrightYellow);
+    centered(cv,h/2+56,"VEGA - DIAGNOSTIC LAB",C::BrightYellow);
 #else
     centered(cv,h/2+56,"Personal computing, rediscovered.",C::BrightWhite);
 #endif
@@ -119,7 +119,7 @@ void show_boot_header(vega::Display& display, fabgl::Terminal& term) {
     if(width>=600){
         cv.setPenColor(C::Cyan);
 #ifdef VEGA_DIAGNOSTIC
-        cv.drawText(width-112,12,"VEGA II LAB");
+        cv.drawText(width-112,12,"VEGA LAB");
 #else
         cv.drawText(width-112,12,"0.1.0-next");
 #endif

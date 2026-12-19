@@ -92,7 +92,7 @@ bool vnc_poll(){
     auto* p=s->input;s->used=0;
     if(s->stage==0){if(memcmp(p,"RFB 003.008\n",12))return false;const uint8_t a[]={1,1};queue(a,2);s->stage=1;return true;}
     if(s->stage==1){if(p[0]!=1)return false;const uint8_t ok[4]={};queue(ok,4);s->stage=2;return true;}
-    if(s->stage==2){const char name[]="Vega II - view only";uint8_t init[24+sizeof name-1]{};rfb::put16(init,s->width);rfb::put16(init+2,s->height);init[4]=8;init[5]=8;init[7]=1;init[9]=7;init[11]=7;init[13]=3;init[14]=5;init[15]=2;init[23]=sizeof name-1;memcpy(init+24,name,sizeof name-1);queue(init,sizeof init);s->stage=3;return true;}
+    if(s->stage==2){const char name[]="Vega - view only";uint8_t init[24+sizeof name-1]{};rfb::put16(init,s->width);rfb::put16(init+2,s->height);init[4]=8;init[5]=8;init[7]=1;init[9]=7;init[11]=7;init[13]=3;init[14]=5;init[15]=2;init[23]=sizeof name-1;memcpy(init+24,name,sizeof name-1);queue(init,sizeof init);s->stage=3;return true;}
     if(p[0]==0){if(!s->fmt.set(p+4))return false;memset(s->cache,255,s->width*s->height);return true;}
     if(p[0]==2||p[0]==4||p[0]==5)return true; // raw only; ignore input in this milestone
     if(p[0]!=3||!rfb::rectangle(p,s->width,s->height,s->request))return false;

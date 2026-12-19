@@ -45,11 +45,7 @@ static void out(const char* s) { term.write(s); remote_emit(s); }
 static void shell_out(void*,const char* s){out(s);}
 static void shell_yield(void*){remote_poll();vTaskDelay(1);}
 static void prompt(){
-#ifdef VEGA_DIAGNOSTIC
-    out("vega-II:");
-#else
     out("vega:");
-#endif
     out(unix_shell.cwd());out("$ ");}
 static void print_info() {
     vega::memory_report(out);
@@ -179,7 +175,7 @@ extern "C" void app_main() {
     esp_chip_info(&chip);
     ESP_LOGI("vega","Vega/OS lab 0.1; cores=%d revision=%d",chip.cores,chip.revision);
 #ifdef VEGA_DIAGNOSTIC
-    ESP_LOGI("vega","VEGA II DIAGNOSTIC PROFILE");
+    ESP_LOGI("vega","VEGA DIAGNOSTIC PROFILE");
 #endif
     auto nvs_error=nvs_flash_init();
     if(nvs_error!=ESP_OK)ESP_LOGW("vega","NVS unavailable: %s",esp_err_to_name(nvs_error));
@@ -214,7 +210,7 @@ extern "C" void app_main() {
     wifi_boot();
     remote_boot();
 #ifdef VEGA_DIAGNOSTIC
-    out("VEGA II | DIAGNOSTIC / PROTOTYPING\r\n");
+    out("VEGA | DIAGNOSTIC / PROTOTYPING\r\n");
     out("Type DIAG for hardware status or DIAG HELP for tests.\r\n");
 #endif
     out("Type HELP or man for commands.\r\n\r\n");

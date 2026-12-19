@@ -41,7 +41,7 @@ jobs:
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.profile == 'diagnostic' && 'vega-ii-diagnostic-firmware' || 'vega-esp32-firmware' }}${{ inputs.video_profile && inputs.video_profile != 'classic' && format('-{0}', inputs.video_profile) || '' }}
+          name: ${{ inputs.profile == 'diagnostic' && 'vega-diagnostic-firmware' || 'vega-esp32-firmware' }}${{ inputs.video_profile && inputs.video_profile != 'classic' && format('-{0}', inputs.video_profile) || '' }}
           path: |
             build/*.bin
             build/bootloader/bootloader.bin

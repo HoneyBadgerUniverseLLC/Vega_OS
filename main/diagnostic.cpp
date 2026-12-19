@@ -24,7 +24,7 @@ void report(bool sd, VegaOutput out) {
     uint8_t mac[6]{};
     auto mac_ok=esp_read_mac(mac,ESP_MAC_WIFI_STA)==ESP_OK;
     char b[160];
-    out("VEGA II | Diagnostic and prototyping profile\r\n");
+    out("VEGA | Diagnostic and prototyping profile\r\n");
     snprintf(b,sizeof b,"Chip revision: %u; cores: %u; flash: %lu bytes%s\r\n",
              unsigned(chip.revision),unsigned(chip.cores),static_cast<unsigned long>(flash),flash_ok?"":" (unverified)");
     out(b);

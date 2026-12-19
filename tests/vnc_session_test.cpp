@@ -18,7 +18,7 @@ static void pump(size_t expected){for(int i=0;i<200&&output.size()<expected;++i)
 int main(){
  vega::Display d;vega::vnc_attach(d);assert(vega::vnc_start());pump(12);assert(!memcmp(output.data(),"RFB 003.008\n",12));output.clear();
  for(char c:std::string_view("RFB 003.008\n")){input.push_back(uint8_t(c));}
- pump(2);assert(output[0]==1&&output[1]==1);output.clear();feed({1});pump(4);assert(output==std::vector<uint8_t>(4));output.clear();feed({1});pump(43);assert(output[1]==4&&output[3]==2);output.clear();
+ pump(2);assert(output[0]==1&&output[1]==1);output.clear();feed({1});pump(4);assert(output==std::vector<uint8_t>(4));output.clear();feed({1});constexpr std::string_view name="Vega - view only";pump(24+name.size());assert(output[1]==4&&output[3]==2);assert(output[20]==0&&output[21]==0&&output[22]==0&&output[23]==name.size());assert(!memcmp(output.data()+24,name.data(),name.size()));output.clear();
  // First incremental request must populate an unknown viewer cache.
  feed({3,1,0,0,0,0,0,4,0,2});pump(24);assert(output[3]==1&&output[9]==4&&output[11]==2);for(unsigned i=16;i<20;++i){assert(output[i]==224);}
  for(unsigned i=20;i<24;++i){assert(output[i]==232);}

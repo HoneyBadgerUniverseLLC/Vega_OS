@@ -1,7 +1,7 @@
-# Vega II diagnostic firmware
+# Vega diagnostic firmware
 
-Vega II is the independent development board, not Vega/OS Deluxe.
-The diagnostic profile is built from the same source as Vega/OS, with
+Vega is one physical board. The optional diagnostic profile is built from
+the same source as the standard Vega/OS firmware, with
 the experimental file transfer and session management code enabled.
 
 Build using ESP-IDF 6.1:
@@ -11,14 +11,14 @@ Build using ESP-IDF 6.1:
     idf.py build
 
 The ESP32 firmware workflow accepts profile=diagnostic and produces
-the distinct vega-ii-diagnostic-firmware artifact. The standard profile
+the distinct vega-diagnostic-firmware artifact. The standard profile
 is the default. No special partitions or eFuse changes are required.
 
 ## Console
 
-The splash, boot header and prompt identify Vega II. The Wi-Fi station
-hostname is vega-02; its actual DHCP address must be determined.
-Use its own SD card and USB pairing. Never copy Vega I's NVS or keys.
+Both profiles identify the system as Vega. The Wi-Fi station hostname is
+vega; determine its actual DHCP address. Preserve the existing SD card,
+NVS and USB pairing when switching profiles.
 
 | Command | Check |
 | --- | --- |
@@ -39,16 +39,15 @@ must already have a VEGA/DATA directory.
 
 ## Qualification order
 
-1. Vega II is the original attached development board. Identify Vega I
-   independently and back up its firmware before requesting flash authorization.
-2. Keep the diagnostic firmware on Vega II with its own FAT32 SD card.
+1. Identify Vega and back up its firmware before requesting flash authorization.
+2. Use the diagnostic profile temporarily on Vega with its existing FAT32 SD card.
 3. Record DIAG output and verify mapped and banked memory.
 4. Run DIAG HEAP and DIAG SD; inspect keyboard, VGA and audio manually.
-5. Configure Wi-Fi and pair with a distinct Keychain item. Test reboot
+5. Configure Wi-Fi and pair using the existing Vega Keychain workflow. Test reboot
    persistence and file transfers, including abort and overwrite rejection.
-6. Compare results with Vega I before promoting any firmware.
+6. Return to the standard profile and confirm the supported features on Vega.
 
-Do not use the Vega I flash command or credentials for Vega II.
+Use verified recovery files for this exact board.
 The diagnostic profile is a development build; hardware qualification
 is pending.
 

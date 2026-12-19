@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-option(VEGA_DIAGNOSTIC "Vega II diagnostic firmware profile" OFF)
+option(VEGA_DIAGNOSTIC "Vega diagnostic firmware profile" OFF)
 set(VEGA_VIDEO_PROFILE "classic" CACHE STRING "classic, productivity, professional, monochrome")
 set_property(CACHE VEGA_VIDEO_PROFILE PROPERTY STRINGS classic productivity professional monochrome)
 if(NOT VEGA_VIDEO_PROFILE MATCHES "^(classic|productivity|professional|monochrome)$")
