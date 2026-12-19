@@ -193,3 +193,14 @@ edit was reverted to the baseline; full Mac host suite passed. The 64 KiB
 read-only flash samples at 57600 baud matched byte-for-byte after three
 previous full backup failures. The full backup and independent verification
 are in progress; no new firmware has been flashed.
+
+### 2026-12-19: Vega qualification on physical hardware
+
+Full 4 MiB backup independently verified at 57600 baud. Standard and
+diagnostic CI passed for 484553a. Standard application alone was flashed
+and its digest verified; existing partition table, bootloader and NVS
+unchanged. Owner confirmed shell boot and supplied photos of Burrows and
+TesseraGrid running (Life, generation 43). Owner reported closing an app
+launched from Burrows returned to the shell; the return path is corrected
+in the next candidate and requires physical retest. Remote SYS attempt
+after flash failed (TLS peer disconnected); not counted as a pass.

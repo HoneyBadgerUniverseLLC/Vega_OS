@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "video_profile.hpp"
-// Returns a constant application command or nullptr on exit.
-const char* run_burrows(vega::Display&,fabgl::Terminal&,bool);
+#include "burrows_session.hpp"
+// Returns the selected application or nullptr when leaving the desktop.
+const vega::BurrowsApp* run_burrows(vega::Display&,fabgl::Terminal&,bool,int& selected);

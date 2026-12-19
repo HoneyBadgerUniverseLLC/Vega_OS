@@ -108,9 +108,20 @@ static void execute(char* line,bool remote=false) {
     if(!remote&&network_tool(line,out))return;
     if(!remote&&bluetooth_command(line,out))return;
     if(!remote&&(!strcasecmp(line,"BURROWS")||!strcasecmp(line,"STARTX"))){
-        if(const char* app=run_burrows(display,term,sd_ok)){
-            char command[32];snprintf(command,sizeof command,"%s",app);execute(command,false);
-        }
+        vega::run_burrows_session(
+            [&](int& selected){return run_burrows(display,term,sd_ok,selected);},
+            [&](const char* app){
+                char command[32];snprintf(command,sizeof command,"%s",app);
+                execute(command,false);
+            },
+            [&]{
+                out("\r\nPress Esc to return to Burrows.\r\n");
+                for(;;){
+                    remote_poll();
+                    if(term.available()&&term.read()==27)break;
+                    vTaskDelay(pdMS_TO_TICKS(10));
+                }
+            });
         return;
     }
     for(char* p=line;*p;++p) if(*p>='a'&&*p<='z') *p-=32;

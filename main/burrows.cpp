@@ -11,16 +11,8 @@
 #include <cstdio>
 namespace {
 using C=fabgl::Color;
-struct App{const char* title;const char* detail;const char* command;};
-constexpr App apps[]={
-    {"TesseraGrid","Cellular automata","TESSERA"},
-    {"Paint","Pixel sketchpad","PAINT"},
-    {"Files","SD card directory","FILES"},
-    {"Resources","Memory and network","SYS"},
-    {"Calendar","Calendar view","CALENDAR 2026 12"},
-    {"Reversi","Two-player board game","REVERSI"},
-};
-constexpr int count=sizeof apps/sizeof apps[0];
+constexpr auto& apps=vega::burrows_apps;
+constexpr int count=vega::burrows_count;
 void box(fabgl::Canvas& c,int x,int y,int w,int h,C fill,C edge){
     c.setBrushColor(fill);c.fillRectangle(x,y,x+w-1,y+h-1);
     c.setPenColor(edge);c.drawRectangle(x,y,x+w-1,y+h-1);
@@ -49,12 +41,13 @@ void draw(fabgl::Canvas& c,const vega::DesktopLayout& l,int selected,bool sd){
     c.waitCompletion(false);
 }
 }
-const char* run_burrows(vega::Display& display,fabgl::Terminal& term,bool sd){
+const vega::BurrowsApp* run_burrows(vega::Display& display,fabgl::Terminal& term,bool sd,int& selected){
     fabgl::Canvas c(&display);
     const auto layout=vega::desktop_layout(c.getWidth(),c.getHeight());
     if(!layout.valid()){term.write("Burrows: drawable viewport too small.\r\n");return nullptr;}
     term.enableCursor(false);vTaskDelay(pdMS_TO_TICKS(100));
-    int selected=0;draw(c,layout,selected,sd);const char* result=nullptr;
+    if(selected<0||selected>=count)selected=0;
+    draw(c,layout,selected,sd);const vega::BurrowsApp* result=nullptr;
     { vega::MouseSession mouse(display,c.getWidth(),c.getHeight());
     for(;;){
         remote_poll();
@@ -62,14 +55,14 @@ const char* run_burrows(vega::Display& display,fabgl::Terminal& term,bool sd){
             int tile=vega::tile_at(mouse.pointer.x,mouse.pointer.y,layout.tile_width,layout.tile_height);
             if(tile>=0){
                 if(tile!=selected){selected=tile;draw(c,layout,selected,sd);}
-                if(mouse.pointer.pressed){result=apps[tile].command;break;}
+                if(mouse.pointer.pressed){result=&apps[tile];break;}
             }
         }
         if(!term.available()){vTaskDelay(pdMS_TO_TICKS(10));continue;}
         int k=term.read();if(k>='a'&&k<='z')k-=32;
         if(k==27||k=='Q')break;
-        if(k==13||k==10){result=apps[selected].command;break;}
-        if(k>='1'&&k<='0'+count){result=apps[k-'1'].command;break;}
+        if(k==13||k==10){result=&apps[selected];break;}
+        if(k>='1'&&k<='0'+count){selected=k-'1';result=&apps[selected];break;}
         int previous=selected;
         if(k==9||k=='D')selected=(selected+1)%count;
         else if(k=='A')selected=(selected+count-1)%count;

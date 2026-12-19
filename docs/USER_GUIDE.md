@@ -88,8 +88,10 @@ PAINT is a keyboard-controlled sketchpad: WASD moves, Space draws,
 [ and ] select ink, C clears, Q/Esc exits. It does not save drawings
 yet. REVERSI is a two-player prototype. BURROWS/STARTX is a graphical
 launcher, not a complete window manager. Tab/WASD selects, Enter or
-1–6 launches, Esc returns. Mouse and these app workflows still need
-candidate-specific validation.
+1–6 launches, and Esc at the launcher returns to the command line. Closing
+a graphical app returns to Burrows; for Files, Resources and Calendar, press
+Esc after reading the output. Direct shell launches return to the shell.
+These return paths need candidate-specific physical retesting.
 
 PILOT provides a simple text programming environment in the latest
 development source. Try:
