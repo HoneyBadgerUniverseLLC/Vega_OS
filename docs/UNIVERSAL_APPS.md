@@ -15,5 +15,5 @@ On Vega, PILOT runs on the local VGA/keyboard console. Remote shell
 commands do not enter or supply input to the local PILOT session.
 TESSERA retains its existing graphics frontend. Escape exits PILOT.
 
-Host tests pass; firmware CI and exact-artifact physical qualification
-are separate gates. No firmware has been flashed as part of this work.
+Host tests, firmware CI, and the owner physical PILOT greeting and exit
+check passed during 1.0.0 qualification. See the lab notes for evidence.

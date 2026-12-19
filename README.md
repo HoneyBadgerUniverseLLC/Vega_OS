@@ -4,9 +4,15 @@
 
 A small native OS for the LILYGO TTGO VGA32 V1.4 (ESP32). I bought the board for about $15, forgot about it, and decided to see what it could do. The aim is a standalone computer with the sort of functionality we had in the late 1990s.
 
-Vega/OS 1.0.0 is a release candidate for the single tested Vega board. It provides a native command shell, Burrows graphical launcher, TesseraGrid, Paint, Reversi, HB PILOT, FAT32 SD files and optional authenticated Wi-Fi remote access. The board has 8 MiB PSRAM (about 4 MiB mapped, the remainder banked).
+## Vega/OS 1.0.0
 
-On the physical qualification build at `85e73c3`, the owner confirmed keyboard/mouse, all six Burrows tiles and application return paths, local PILOT, repeated restarts and normal use. Authenticated TLS reconnect and exact small/4 KiB file transfer checks passed. The final version-numbered binary still requires exact-image verification. See [lab notes](docs/lab-notes.md) and [qualification](docs/QUALIFICATION_1_0.md). VNC and alternate video profiles remain experimental; Bluetooth is not included in the standard build.
+[Download firmware and source](https://github.com/HoneyBadgerUniverseLLC/Vega_OS/releases/tag/v1.0.0) for a single tested LILYGO TTGO VGA32 V1.4 board.
+
+Vega is a standalone hobby computer with a native shell, Burrows graphical launcher, TesseraGrid cellular automata, Paint, Reversi, HB PILOT programming, FAT32 SD storage, and optional authenticated TLS remote access. The board has 8 MiB PSRAM (about 4 MiB mapped, the remainder banked).
+
+The standard classic firmware was physically qualified, independently flash-verified, and smoke-tested at version 1.0.0. The release binary is the exact CI artifact from `5097e43`; the release source adds only documentation and SD template metadata. See [qualification and results](docs/QUALIFICATION_1_0.md) and [lab notes](docs/lab-notes.md).
+
+Start with the [user guide](docs/USER_GUIDE.md) and [hardware and recovery notes](docs/hardware.md). Back up the existing flash and SD card before installation; do not erase or overwrite an existing configuration. VNC and alternate video profiles remain experimental; Bluetooth is not included in the standard build.
 
 ## First light — December 8, 2026
 

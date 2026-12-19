@@ -260,3 +260,23 @@ exact final release image still requires CI and flash verification.
 Boot without SD, alternate theme, and combined memory stress were not
 part of that checklist and are not claimed as passes. VNC remains an
 optional diagnostic feature outside standard firmware acceptance.
+
+### 2026-12-19: Final 1.0.0 image acceptance on 5097e43
+
+Standard CI 50536394477 and diagnostic CI 50536396960 passed on
+5097e43a11aa0ee56e143a2ca9c3eb0187b091d4. Owner explicitly authorized
+the final version-numbered application flash. Recovery backup checksum,
+board identity, flash geometry and unchanged partition table were checked.
+The 1,239,696-byte standard application was written alone at 0x10000
+and independently verified against the CI artifact. After reboot,
+two authenticated TLS PSK-AES128-GCM-SHA256 sessions reported
+Vega/OS 1.0.0. Both passed version, uname, hostname, calculator, calendar,
+SD listing and application listing checks. Free internal heap remained
+18,620 bytes, largest 14,336, low-water 14,392. A disposable 4,096-byte
+upload/download matched exactly; duplicate upload was refused and
+deletion verified. Prior owner-reported physical acceptance covered the
+functionally unchanged pre-version candidate. Standard classic profile
+is ready for a hobby release on Vega; VNC/alternate video remain
+experimental, no-SD and combined RAM stress are not claimed passed.
+No tag or public release created. Exact artifacts and logs retained
+privately on Mac Studio.

@@ -3,15 +3,15 @@
 Vega/OS is a small experimental standalone computer based on a LILYGO
 TTGO VGA32 V1.4. With a VGA monitor and PS/2 keyboard, it is intended
 for simple files, calculations, programming, graphics and games.
-The 1.0.0 release-candidate functionality was exercised on the single
-physical Vega board before version numbering. See the lab notes for exact
-firmware evidence and remaining limitations.
+Vega/OS 1.0.0 has been verified on the single physical Vega board.
+See the lab notes for exact firmware evidence and remaining limitations.
 
 ## Get started safely
 
 Use the exact verified VGA32 V1.4 board, suitable power/data cable,
 VGA monitor, PS/2 keyboard and a spare FAT32 SD card. Connect video
-and input while powered off. No qualified installer is available yet.
+and input while powered off. There is no automatic installer; use the verified firmware archive and
+follow its installation and backup guidance.
 If you already have a known-working Vega image, use it; otherwise
 read [hardware and recovery](hardware.md) and the [technical guide](TECHNICAL_GUIDE.md)
 before building, backing up or considering a flash. Do not erase the
@@ -120,7 +120,7 @@ and not every local interactive app operates remotely.
 - Keyboard missing: connect with power off and check PS/2 identity.
 - SD missing: check FAT32/spare card; mount does not format on failure.
 - Note buffer unavailable: run MEM/PSRAM for resource diagnostics.
-- Command unknown: check VER and HELP; candidate commands may be absent
+- Command unknown: check VER and HELP; commands may be absent
   on older firmware.
 - Unexpected reset: capture build and boot log, save the card, restore
   the known-good image only through the documented recovery path.

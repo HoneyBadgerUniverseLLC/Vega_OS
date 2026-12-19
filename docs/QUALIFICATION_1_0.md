@@ -27,3 +27,23 @@ Target: a standalone, usable TTGO VGA32 hobby computer with a green shell and a 
 6. Publish only after review of the actual evidence. Retain experimental features behind their existing opt-in gates; defer broader roadmap items.
 
 This is a checklist, not a declaration that the current firmware passed physical qualification.
+
+## Final release outcome (2026-12-19)
+
+Standard classic profile qualified on Vega. Both CI profiles passed at
+5097e43, and the exact standard artifact was flashed, independently
+verified and smoke-tested: the board reported 1.0.0, two authenticated TLS
+sessions passed, memory figures were stable, shell output was checked,
+and a disposable 4 KiB file round-trip matched exactly with overwrite
+protection and deletion verified. The operator reported all four physical
+checklist sections passed on the preceding functional candidate, including
+Burrows, keyboard/mouse, graphics, local PILOT and repeated restarts.
+The final image differs from that candidate only in firmware version text.
+No-SD boot, alternate themes/video profiles, combined RAM stress and VNC
+are not claimed qualified for this release; the practical one-board
+release scope does not require them. Sustained-use duration was not
+measured. See lab-notes.md for actual evidence and limitations.
+
+The release tag adds only documentation and SD template metadata after
+the physically verified build commit; the binary is not rebuilt or
+substituted. Existing SD cards are not modified by the upgrade.
