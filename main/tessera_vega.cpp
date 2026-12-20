@@ -53,7 +53,7 @@ public:
         cv.drawRectangle(xx,yy,xx+scale-1,yy+scale-1);
         int sx=left+64*scale+14;
         cv.setBrushColor(fabgl::Color::Black);
-        cv.fillRectangle(sx,top,cv.getWidth()-1,std::min(cv.getHeight()-1,top+185));
+        cv.fillRectangle(sx,top,cv.getWidth()-1,std::min(cv.getHeight()-1,top+205));
         char b[64];
         snprintf(b,sizeof(b),"GEN %lu",(unsigned long)f.generation);text(sx,top,b);
         snprintf(b,sizeof(b),"POP %lu",(unsigned long)f.population);text(sx,top+18,b);
@@ -62,7 +62,11 @@ public:
         text(sx,top+72,f.wrap?"WRAP":"EDGE");
         snprintf(b,sizeof(b),"SPEED %u",f.speed);text(sx,top+90,b);
         text(sx,top+114,"SPACE Run/Pause");text(sx,top+132,"N Step  R Random");
-        text(sx,top+150,"C Clear M Rule");text(sx,top+168,"Q Exit");
+        text(sx,top+150,"C Clear M Rule");text(sx,top+168,f.repeat_enabled?"T Repeat ON":"T Repeat OFF");
+        if(f.repeat_period) {
+            snprintf(b,sizeof(b),"P%u (%+d,%+d)",f.repeat_period,f.repeat_dx,f.repeat_dy);
+            text(sx,top+186,b);
+        } else text(sx,top+186,"Q Exit");
         int y=top+64*scale+10;
         text(left,y,"WASD Move   E Edit   B Edge   +/- Speed   P Glider");
         cv.waitCompletion(false);
