@@ -1,6 +1,6 @@
 # Vega/OS roadmap
 
-Vega/OS is a standalone personal computer on one TTGO VGA32 board. Boot without an SD card, preserve the green terminal, keep essential applications in flash, and use SD for user files. No host computer is required for ordinary operation.
+Vega/OS is a standalone personal computer based on the TTGO VGA32. Boot without an SD card, preserve the green terminal, keep essential applications in flash, and use SD for user files. No host computer is required for ordinary operation.
 
 | Milestone | Scope | Qualification |
 |---|---|---|
@@ -51,9 +51,9 @@ Burrows is the name of the planned Vega/OS graphical desktop, shared in spirit w
 
 The Mac remote console uses persistent TLS pairing and shares the physical foreground application lifecycle, with authenticated requests and application state previews. USB pairing and reboot reconnection have passed hardware tests. See [remote console](remote.md). Single-client recovery and file transfers are next.
 
-## Vega/OS 1.x single-device qualification
+## Vega/OS 1.x hardware qualification
 
-The Vega/OS 1.0 release was qualified on one TTGO VGA32 board. Standard and optional diagnostic
+The Vega/OS 1.0 release was qualified on reference TTGO VGA32 hardware. Standard and optional diagnostic
 firmware are build profiles for that board.
 Preserve a verified recovery image on the Mac Studio, and do not flash
 without authorization. Keep the stable system standalone.
