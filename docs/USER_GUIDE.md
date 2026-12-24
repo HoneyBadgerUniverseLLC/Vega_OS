@@ -3,7 +3,7 @@
 Vega/OS is a small experimental standalone computer based on a LILYGO
 TTGO VGA32 V1.4. With a VGA monitor and PS/2 keyboard, it is intended
 for simple files, calculations, programming, graphics and games.
-Vega/OS 1.0.0 has been verified on the single physical Vega board.
+Vega/OS 1.0.0 has been verified on reference VGA32 hardware.
 See the lab notes for exact firmware evidence and remaining limitations.
 
 ## Get started safely

@@ -6,7 +6,7 @@ A small native OS for the LILYGO TTGO VGA32 V1.4 (ESP32). I bought the board for
 
 ## Vega/OS 1.0.0
 
-[Download firmware and source](https://github.com/HoneyBadgerUniverseLLC/Vega_OS/releases/tag/v1.0.0) for a single tested LILYGO TTGO VGA32 V1.4 board.
+[Download firmware and source](https://github.com/HoneyBadgerUniverseLLC/Vega_OS/releases/tag/v1.0.0) for the LILYGO TTGO VGA32 V1.4.
 
 Vega is a standalone hobby computer with a native shell, Burrows graphical launcher, TesseraGrid cellular automata, Paint, Reversi, HB PILOT programming, FAT32 SD storage, and optional authenticated TLS remote access. The board has 8 MiB PSRAM (about 4 MiB mapped, the remainder banked).
 

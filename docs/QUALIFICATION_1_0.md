@@ -1,6 +1,6 @@
 # Vega/OS 1.0 qualification
 
-Target: a standalone, usable TTGO VGA32 hobby computer with a green shell and a simple graphical launcher. Qualify the single Vega board; preserve its recovery image and the alpha tag. No general multitasking, Bluetooth, full VNC input, extra SDK, or new language requirements for 1.0. HB PILOT and TesseraGrid are in scope.
+Target: a standalone, usable TTGO VGA32 hobby computer with a green shell and a simple graphical launcher. Qualify the reference hardware; preserve its recovery image and the alpha tag. No general multitasking, Bluetooth, full VNC input, extra SDK, or new language requirements for 1.0. HB PILOT and TesseraGrid are in scope.
 
 ## Evidence and gates
 
@@ -40,7 +40,7 @@ checklist sections passed on the preceding functional candidate, including
 Burrows, keyboard/mouse, graphics, local PILOT and repeated restarts.
 The final image differs from that candidate only in firmware version text.
 No-SD boot, alternate themes/video profiles, combined RAM stress and VNC
-are not claimed qualified for this release; the practical one-board
+are not claimed qualified for this release; the standard
 release scope does not require them. Sustained-use duration was not
 measured. See lab-notes.md for actual evidence and limitations.
 

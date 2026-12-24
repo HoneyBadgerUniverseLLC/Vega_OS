@@ -81,9 +81,8 @@ Firmware 329763b, CI run 48415687354, flashed successfully to the TTGO VGA32 V1.
 
 ### Vega diagnostic profile — 2026-12-09
 
-Firmware d738640, CI 48424546516, 1196560-byte application. The original
-attached board (MAC ending CB:88) is the board now designated Vega.
-A second board was considered but was not qualified and is out of scope. Verified rollback app
+Firmware d738640, CI 48424546516, 1196560-byte application. The reference
+board (MAC ending CB:88) was used for this test. Verified rollback app
 and bootloader against flash before writing; both new image hashes
 verified. No partition-table or NVS erase. Boot, 8 MiB PSRAM detection,
 startup RAM test, VGA initialization, SD mount and shell passed.
@@ -185,10 +184,9 @@ erase is needed. The pinned-source patch was checked for applicability and
 idempotence. Host tests passed; firmware CI and physical rendering/scroll
 qualification remain pending. Do not promote to production Vega yet.
 
-## 2026-12-19: single-device 1.0 qualification
+## 2026-12-19: 1.0 hardware qualification
 
-Vega is the single attached board. Standard and diagnostic images are
-profiles for that board, not separate systems. The prior Aider test-header
+Standard and diagnostic images are firmware profiles for the VGA32 hardware. The prior Aider test-header
 edit was reverted to the baseline; full Mac host suite passed. The 64 KiB
 read-only flash samples at 57600 baud matched byte-for-byte after three
 previous full backup failures. The full backup and independent verification

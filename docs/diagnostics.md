@@ -1,6 +1,6 @@
 # Vega diagnostic firmware
 
-Vega is one physical board. The optional diagnostic profile is built from
+The optional diagnostic profile is built from
 the same source as the standard Vega/OS firmware, with
 the experimental file transfer and session management code enabled.
 
