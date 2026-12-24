@@ -4,28 +4,6 @@
 
 A small native OS for the LILYGO TTGO VGA32 V1.4 (ESP32). I bought the board for about $15, forgot about it, and decided to see what it could do. The aim is a standalone computer with the sort of functionality we had in the late 1990s.
 
-## One project, two generations
-
-| Edition | Hardware | Status |
-| --- | --- | --- |
-| **Vega/OS** | LILYGO TTGO VGA32 V1.4 | Version 1.0.0 — physically qualified on the reference board |
-| **Vega2/OS** | General-purpose classic ESP32 development boards, initially the Freenove breakout | In development — not yet released |
-
-### Vega2/OS (in development)
-
-Vega2/OS is the next generation of this same project, formerly referred to as Vega/OS Headless and Deluxe during planning. It extends the shared Vega shell, HB PILOT, networking and TesseraGrid foundations into a modular electronics workstation. The original VGA32 edition remains supported as its own hardware target.
-
-The development roadmap includes:
-
-- Serial console, Wi-Fi, persistent flash storage and a hardware abstraction layer.
-- GPIO, ADC, PWM, SPI and I²C services.
-- RGB OLED, character LCD, LED matrix and seven-segment displays.
-- Sensors, input devices, RFID and real-time clock support.
-- Motor and servo control with explicit safety interlocks.
-- HB PILOT hardware extensions for programmable experiments.
-
-These are development goals, not a claim of implemented or physically qualified peripheral support. Firmware and hardware installation instructions for Vega2/OS will be provided only after qualification. Existing Vega/OS 1.0.0 downloads remain for the VGA32 board only.
-
 ## Vega/OS 1.0.0
 
 [Download firmware and source](https://github.com/HoneyBadgerUniverseLLC/Vega_OS/releases/tag/v1.0.0) for a single tested LILYGO TTGO VGA32 V1.4 board.

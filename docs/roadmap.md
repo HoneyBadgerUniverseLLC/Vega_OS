@@ -1,6 +1,6 @@
 # Vega/OS roadmap
 
-The original Vega/OS edition is a standalone personal computer on one TTGO VGA32 board. Boot without an SD card, preserve the green terminal, keep essential applications in flash, and use SD for user files. No host computer is required for ordinary operation.
+Vega/OS is a standalone personal computer on one TTGO VGA32 board. Boot without an SD card, preserve the green terminal, keep essential applications in flash, and use SD for user files. No host computer is required for ordinary operation.
 
 | Milestone | Scope | Qualification |
 |---|---|---|
@@ -54,7 +54,7 @@ The Mac remote console uses persistent TLS pairing and shares the physical foreg
 ## Vega/OS 1.x single-device qualification
 
 The Vega/OS 1.0 release was qualified on one TTGO VGA32 board. Standard and optional diagnostic
-firmware are build profiles for that board. The separate Vega2/OS development track below does not change its qualification scope.
+firmware are build profiles for that board.
 Preserve a verified recovery image on the Mac Studio, and do not flash
 without authorization. Keep the stable system standalone.
 
@@ -63,18 +63,3 @@ release gates. HB BASIC, expanded application suites, Bluetooth and SDK work
 are optional future enhancements, not prerequisites for 1.0.
 
 [Diagnostic profile](diagnostics.md).
-
-## Vega2/OS — next-generation development track
-
-Vega2/OS is part of the same source project, sharing portable Vega components while adding a separate hardware target for classic ESP32 boards. The initial reference is the Freenove breakout-mounted ESP32 and a second board for independent verification. The following phases are planned scope, not release promises.
-
-| Phase | Planned scope |
-|---|---|
-| 1 | Serial console, Wi-Fi, persistent flash storage, shared OS core |
-| 2 | GPIO ownership, ADC, PWM, SPI, I²C, timers and hardware services |
-| 3 | RGB OLED, character LCD, LED matrix, seven-segment displays and TesseraGrid |
-| 4 | Sensors, inputs, RFID and RTC |
-| 5 | Motors and automation with explicit arming and safe shutdown |
-| 6 | HB PILOT hardware extensions and sample programs |
-
-Qualification proceeds through reproducible ESP32 builds, host tests, supported simulation, integration and endurance tests before separately authorized physical board and peripheral tests. Simulated tests do not establish electrical compatibility. Preserve the qualified Vega/OS 1.0 firmware and its recovery material. No Vega2/OS firmware release has been made.
