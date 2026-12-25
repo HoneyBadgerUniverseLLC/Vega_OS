@@ -6,7 +6,7 @@ A small native OS for the LILYGO TTGO VGA32 V1.4 (ESP32). I bought the board for
 
 ## Vega/OS 1.0.0
 
-[Download firmware and source](https://github.com/HoneyBadgerUniverseLLC/Vega_OS/releases/tag/v1.0.0) for the LILYGO TTGO VGA32 V1.4.
+[Download firmware and source](https://github.com/James-HoneyBadger/Vega_OS/releases/tag/v1.0.0) for the LILYGO TTGO VGA32 V1.4.
 
 Vega is a standalone hobby computer with a native shell, Burrows graphical launcher, TesseraGrid cellular automata, Paint, Reversi, HB PILOT programming, FAT32 SD storage, and optional authenticated TLS remote access. The board has 8 MiB PSRAM (about 4 MiB mapped, the remainder banked).
 
@@ -46,9 +46,9 @@ idf.py build
 
 Run `make test` for host tests. See the [hardware notes](docs/hardware.md) before flashing. Prepare a FAT32 card with `python3 tools/prepare_sd.py /Volumes/Vega_OS` (adjust the path for your card).
 
-[Builds](https://github.com/HoneyBadgerUniverseLLC/Vega_OS/actions/workflows/firmware.yml) | [Applications](docs/applications.md) | [Memory tests](docs/psram.md) | [Networking](docs/network.md) | [Roadmap](docs/roadmap.md) | [Lab notes](docs/lab-notes.md) | [Protocol](docs/protocol.md) | [Development](AGENTS.md)
+[Builds](https://github.com/James-HoneyBadger/Vega_OS/actions/workflows/firmware.yml) | [Applications](docs/applications.md) | [Memory tests](docs/psram.md) | [Networking](docs/network.md) | [Roadmap](docs/roadmap.md) | [Lab notes](docs/lab-notes.md) | [Protocol](docs/protocol.md) | [Development](AGENTS.md)
 
-Honey Badger Universe LLC. Original Vega/OS code is [GPL-3.0-only](LICENSE). Independently authored [TesseraGrid code](apps/tesseragrid/LICENSE) is MIT; [HB PILOT notices](apps/pilot/NOTICE.md) preserve its GPLv3 and historical MIT terms. Third-party dependencies and combined firmware retain their applicable terms.
+Personally maintained by James Temple. Existing copyright notices remain in effect. Original Vega/OS code is [GPL-3.0-only](LICENSE). Independently authored [TesseraGrid code](apps/tesseragrid/LICENSE) is MIT; [HB PILOT notices](apps/pilot/NOTICE.md) preserve its GPLv3 and historical MIT terms. Third-party dependencies and combined firmware retain their applicable terms.
 
 The native [Unix-like shell](docs/shell.md) and Burrows launcher provide two complementary ways to use Vega.
 
