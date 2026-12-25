@@ -55,3 +55,7 @@ The native [Unix-like shell](docs/shell.md) and Burrows launcher provide two com
 [Memory architecture and hardware qualification plan](docs/memory.md).
 
 [Universal applications: HB PILOT and TesseraGrid](docs/UNIVERSAL_APPS.md)
+
+## Community
+
+Join the [Honey Badger Universe Discord](https://discord.gg/Vu2sq8WYbN) for informal project discussion. Please use GitHub for reproducible bug reports and source changes.
