@@ -27,7 +27,7 @@ jobs:
   firmware:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Host protocol tests
         run: make test
       - name: Build ESP32 firmware
