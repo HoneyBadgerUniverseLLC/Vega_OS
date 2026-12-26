@@ -1,5 +1,7 @@
 # Vega/OS
 
+[Project Wiki](https://github.com/James-HoneyBadger/Vega_OS/wiki)
+
 [Start here: User guide](docs/USER_GUIDE.md) | [Technical guide](docs/TECHNICAL_GUIDE.md)
 
 A small native OS for the LILYGO TTGO VGA32 V1.4 (ESP32). I bought the board for about $15, forgot about it, and decided to see what it could do. The aim is a standalone computer with the sort of functionality we had in the late 1990s.
