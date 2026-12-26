@@ -7,6 +7,9 @@ struct Frame {
     uint32_t generation,population;
     unsigned x,y,rule,speed;
     bool running,wrap;
+    bool repeat_enabled;
+    unsigned repeat_period;
+    int repeat_dx,repeat_dy;
 };
 struct Platform {
     virtual ~Platform()=default;

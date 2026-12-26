@@ -278,3 +278,7 @@ is ready for a hobby release on Vega; VNC/alternate video remain
 experimental, no-SD and combined RAM stress are not claimed passed.
 No tag or public release created. Exact artifacts and logs retained
 privately on Mac Studio.
+
+### 2026-12-20 — Operation: Tessera Refined
+
+Linux host: shared full-cell B/S fixture suite, packed four-frame tracker, sanitized C/C++ app-loop checks and complete make test passed. Tracker storage 2,072 bytes in BSS; live firmware heap and physical VGA32 acceptance pending. Native ESP-IDF firmware was not built in this job.
