@@ -1,5 +1,9 @@
 # Vega/OS
 
+<!-- hbu-portfolio-badges -->
+[![Firmware](https://github.com/James-HoneyBadger/Vega_OS/actions/workflows/firmware.yml/badge.svg?branch=main)](https://github.com/James-HoneyBadger/Vega_OS/actions/workflows/firmware.yml) [![Release](https://img.shields.io/github/v/release/James-HoneyBadger/Vega_OS?include_prereleases)](https://github.com/James-HoneyBadger/Vega_OS/releases) [![License](https://img.shields.io/github/license/James-HoneyBadger/Vega_OS)](https://github.com/James-HoneyBadger/Vega_OS/blob/main/LICENSE)
+<!-- /hbu-portfolio-badges -->
+
 [Project Wiki](https://github.com/James-HoneyBadger/Vega_OS/wiki)
 
 [Start here: User guide](docs/USER_GUIDE.md) | [Technical guide](docs/TECHNICAL_GUIDE.md)
